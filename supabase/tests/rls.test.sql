@@ -1,20 +1,20 @@
 begin;
 
-select extensions.plan(31);
+select extensions.plan(40);
 
 insert into public.ppas (id, name, normalized_name, state, lga, category, status) values
   ('00000000-0000-0000-0000-000000000001', 'Visible PPA', 'visible ppa', 'Test State', 'Visible LGA', 'school', 'visible'),
   ('00000000-0000-0000-0000-000000000002', 'Hidden PPA', 'hidden ppa', 'Test State', 'Hidden LGA', 'school', 'hidden');
 
-insert into public.reviews (id, ppa_id, rating, body, status, ip_hash, delete_token_hash) values
-  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 5, 'Visible review', 'visible', 'test-review-ip-1', 'test-review-token-1'),
-  ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 4, 'Hidden review', 'hidden', 'test-review-ip-2', 'test-review-token-2'),
-  ('10000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 3, 'Review under hidden PPA', 'visible', 'test-review-ip-3', 'test-review-token-3');
+insert into public.reviews (id, ppa_id, rating, body, status, ip_hash, delete_token_hash, display_name) values
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 5, 'Visible review', 'visible', 'test-review-ip-1', 'test-review-token-1', 'Visible Review One'),
+  ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 4, 'Hidden review', 'hidden', 'test-review-ip-2', 'test-review-token-2', 'Hidden Review Two'),
+  ('10000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 3, 'Review under hidden PPA', 'visible', 'test-review-ip-3', 'test-review-token-3', 'Hidden Parent Review');
 
-insert into public.questions (id, ppa_id, body, status, ip_hash, delete_token_hash) values
-  ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'Visible question', 'visible', 'test-question-ip-1', 'test-question-token-1'),
-  ('20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 'Hidden question', 'hidden', 'test-question-ip-2', 'test-question-token-2'),
-  ('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 'Question under hidden PPA', 'visible', 'test-question-ip-3', 'test-question-token-3');
+insert into public.questions (id, ppa_id, body, status, ip_hash, delete_token_hash, display_name) values
+  ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'Visible question', 'visible', 'test-question-ip-1', 'test-question-token-1', 'Visible Question One'),
+  ('20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 'Hidden question', 'hidden', 'test-question-ip-2', 'test-question-token-2', 'Hidden Question Two'),
+  ('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 'Question under hidden PPA', 'visible', 'test-question-ip-3', 'test-question-token-3', 'Hidden Parent Question');
 
 insert into public.answers (id, question_id, body, status, ip_hash, delete_token_hash) values
   ('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Visible answer', 'visible', 'test-answer-ip-1', 'test-answer-token-1'),
@@ -22,18 +22,24 @@ insert into public.answers (id, question_id, body, status, ip_hash, delete_token
   ('30000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000003', 'Answer under hidden PPA', 'visible', 'test-answer-ip-3', 'test-answer-token-3'),
   ('30000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001', 'Hidden answer', 'hidden', 'test-answer-ip-4', 'test-answer-token-4');
 
+insert into public.issues (id, ppa_id, body, status, ip_hash, delete_token_hash, display_name) values
+  ('40000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'Visible issue', 'visible', 'test-issue-ip-1', 'test-issue-token-1', 'Visible Issue One'),
+  ('40000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 'Hidden issue', 'hidden', 'test-issue-ip-2', 'test-issue-token-2', 'Hidden Issue Two'),
+  ('40000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 'Issue under hidden PPA', 'visible', 'test-issue-ip-3', 'test-issue-token-3', 'Hidden Parent Issue');
+
 set local role anon;
 
 select extensions.ok(
   (
-    select count(*) = 5
+    select count(*) = 6
     from pg_class
     where oid in (
       'public.ppas'::regclass,
       'public.reviews'::regclass,
       'public.questions'::regclass,
       'public.answers'::regclass,
-      'public.reports'::regclass
+      'public.reports'::regclass,
+      'public.issues'::regclass
     )
       and relrowsecurity
   ),
@@ -87,6 +93,15 @@ select extensions.ok(
 select extensions.ok(not has_table_privilege('anon', 'public.answers', 'DELETE'), 'anon cannot delete answers');
 
 select extensions.ok(
+  not has_table_privilege('anon', 'public.issues', 'INSERT')
+    and not has_any_column_privilege('anon', 'public.issues', 'INSERT')
+    and not has_table_privilege('anon', 'public.issues', 'UPDATE')
+    and not has_any_column_privilege('anon', 'public.issues', 'UPDATE'),
+  'anon cannot insert or update issues'
+);
+select extensions.ok(not has_table_privilege('anon', 'public.issues', 'DELETE'), 'anon cannot delete issues');
+
+select extensions.ok(
   not has_table_privilege('anon', 'public.reports', 'INSERT')
     and not has_any_column_privilege('anon', 'public.reports', 'INSERT')
     and not has_table_privilege('anon', 'public.reports', 'UPDATE')
@@ -102,6 +117,8 @@ select extensions.ok(not has_column_privilege('anon', 'public.questions', 'ip_ha
 select extensions.ok(not has_column_privilege('anon', 'public.questions', 'delete_token_hash', 'SELECT'), 'anon cannot read question delete tokens');
 select extensions.ok(not has_column_privilege('anon', 'public.answers', 'ip_hash', 'SELECT'), 'anon cannot read answer IP hashes');
 select extensions.ok(not has_column_privilege('anon', 'public.answers', 'delete_token_hash', 'SELECT'), 'anon cannot read answer delete tokens');
+select extensions.ok(not has_column_privilege('anon', 'public.issues', 'ip_hash', 'SELECT'), 'anon cannot read issue IP hashes');
+select extensions.ok(not has_column_privilege('anon', 'public.issues', 'delete_token_hash', 'SELECT'), 'anon cannot read issue delete tokens');
 
 select extensions.is((select count(*) from public.ppas where id = '00000000-0000-0000-0000-000000000001'), 1::bigint, 'anon can read a visible PPA');
 select extensions.is((select count(*) from public.ppas where id = '00000000-0000-0000-0000-000000000002'), 0::bigint, 'anon cannot read a hidden PPA');
@@ -115,6 +132,11 @@ select extensions.is((select count(*) from public.answers where id = '30000000-0
 select extensions.is((select count(*) from public.answers where id = '30000000-0000-0000-0000-000000000002'), 0::bigint, 'anon cannot read an answer under a hidden question');
 select extensions.is((select count(*) from public.answers where id = '30000000-0000-0000-0000-000000000003'), 0::bigint, 'anon cannot read an answer under a hidden PPA');
 select extensions.is((select count(*) from public.answers where id = '30000000-0000-0000-0000-000000000004'), 0::bigint, 'anon cannot read a hidden answer');
+select extensions.is((select count(*) from public.issues where id = '40000000-0000-0000-0000-000000000001'), 1::bigint, 'anon can read a visible issue of a visible PPA');
+select extensions.is((select count(*) from public.issues where id = '40000000-0000-0000-0000-000000000002'), 0::bigint, 'anon cannot read a hidden issue');
+select extensions.is((select count(*) from public.issues where id = '40000000-0000-0000-0000-000000000003'), 0::bigint, 'anon cannot read an issue under a hidden PPA');
+select extensions.is((select count(*) from public.home_feed where post_id in ('10000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001')), 2::bigint, 'feed view includes visible review and issue posts');
+select extensions.is((select count(*) from public.home_feed where post_id in ('10000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000003')), 0::bigint, 'feed view excludes hidden posts and posts under hidden PPAs');
 
 select * from extensions.finish();
 rollback;
