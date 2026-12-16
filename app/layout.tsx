@@ -17,8 +17,8 @@ const instrument = Instrument_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "PPA Check",
-  description: "Read and share honest PPA experiences from NYSC corps members.",
+  title: "Corpscope | See the PPA before you resume.",
+  description: "See the PPA before you resume. Read and share honest PPA experiences from NYSC corps members.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

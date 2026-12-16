@@ -19,6 +19,6 @@ export type {
   PpaRatingBreakdownItem,
   PpaTagSummary,
 } from "./ppa-detail-overview";
-export type { PpaDetailTabsProps, PpaQuestion, PpaReview } from "./ppa-detail-tabs";
+export type { PpaDetailTabsProps, PpaIssue, PpaQuestion, PpaReview } from "./ppa-detail-tabs";
 export type { PpaResultsListProps } from "./ppa-results-list";
 export type { PpaSearchFormProps } from "./ppa-search-form";

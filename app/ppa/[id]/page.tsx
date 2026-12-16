@@ -17,7 +17,7 @@ export default async function PpaPage({ params, searchParams }: { params: Promis
   if (!result.ok) return <div className="container-shell py-12"><ErrorState title="PPA details are unavailable" description={result.error} /></div>;
   if (!result.data) notFound();
 
-  const { ppa, reviews, questions, answers } = result.data;
+  const { ppa, reviews, questions, answers, issues } = result.data;
   const thankYou = (await searchParams).review === "thanks";
   const ratingCounts = new Map<number, number>();
   const tagCounts = new Map<string, number>();
@@ -55,6 +55,16 @@ export default async function PpaPage({ params, searchParams }: { params: Promis
           ppaId={parsed.data}
           reviews={reviews.map((review) => ({ id: review.id, author: review.display_name, createdAt: displayDate(review.created_at), rating: review.rating, body: review.body, tags: review.tags }))}
           questions={questions.map((question) => ({ id: question.id, author: question.display_name, createdAt: displayDate(question.created_at), body: question.body, answers: (answersByQuestion.get(question.id) ?? []).map((answer) => ({ body: answer.body, author: answer.batch ? `Anonymous · ${answer.batch}` : "Anonymous corps member", createdAt: displayDate(answer.created_at), isPublic: true })) }))}
+          issues={issues.map((issue) => ({
+            id: issue.id,
+            author: issue.display_name,
+            createdAt: displayDate(issue.created_at),
+            body: issue.body,
+            category: issue.category,
+            rating: issue.rating,
+            meTooCount: issue.me_too_count,
+            status: issue.issue_status,
+          }))}
         />
       </div>
     </div>

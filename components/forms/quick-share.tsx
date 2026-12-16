@@ -8,6 +8,16 @@ import { InlineError } from "@/components/ui/inline-error";
 import { TurnstileWidget } from "./turnstile";
 
 const tags = ["stipend paid", "work assigned", "good welfare", "accommodation", "CDS-friendly", "hostile staff", "no work"] as const;
+const issueCategories = [
+  { value: "stipend", label: "Stipend" },
+  { value: "no_work", label: "No work" },
+  { value: "personal_errands", label: "Personal errands" },
+  { value: "accommodation", label: "Accommodation" },
+  { value: "safety", label: "Safety" },
+  { value: "harassment", label: "Harassment" },
+  { value: "clearance", label: "Clearance" },
+  { value: "other", label: "Other" },
+] as const;
 type ShareType = "review" | "issue";
 
 type PpaMatch = {
@@ -31,6 +41,7 @@ export function QuickShare() {
   const [lookupError, setLookupError] = useState("");
   const [rating, setRating] = useState<number | null>(null);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [issueCategory, setIssueCategory] = useState("");
   const [body, setBody] = useState("");
   const [website, setWebsite] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
@@ -108,6 +119,7 @@ export function QuickShare() {
     if (!selectedPpa) return setError("Search for and select your PPA first.");
     if (rating !== null && (rating < 1 || rating > 5)) return setError("Choose a rating from 1 to 5, or leave it blank.");
     if (shareType === "review" && rating === null) return setError("Choose a rating for your review.");
+    if (shareType === "issue" && !issueCategory) return setError("Choose an issue category.");
     const sentences = sentenceCount(body);
     if (sentences < 1 || sentences > 3) return setError("Keep your update to 1–3 sentences.");
     if (!turnstileToken) return setError("Complete the submission check first.");
@@ -119,8 +131,9 @@ export function QuickShare() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           ppaId: selectedPpa.id,
+          ...(shareType === "issue" ? { category: issueCategory } : {}),
           ...(shareType === "review" ? { rating } : rating === null ? {} : { rating }),
-          tags: selectedTags,
+          tags: shareType === "review" ? selectedTags : [],
           body: body.trim(),
           turnstileToken,
           website,
@@ -147,6 +160,7 @@ export function QuickShare() {
       setSelectedPpa(null);
       setRating(null);
       setSelectedTags([]);
+      setIssueCategory("");
       setBody("");
       setWebsite("");
       setTurnstileToken("");
@@ -280,25 +294,41 @@ export function QuickShare() {
                 </div>
               </fieldset>
 
-              <fieldset>
-                <legend className="mb-2 font-bold">Tags <span className="font-normal text-muted">(optional)</span></legend>
-                <div className="flex flex-wrap gap-2">
-                  {tags.map((tag) => {
-                    const selected = selectedTags.includes(tag);
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => setSelectedTags(selected ? selectedTags.filter((item) => item !== tag) : [...selectedTags, tag])}
-                        className={`min-h-11 rounded-full border px-3 text-sm font-bold ${selected ? "border-primary bg-[#EEF5F1] text-primary" : "border-border bg-surface hover:border-[#BDB5A6]"}`}
-                      >
-                        {tag}
-                      </button>
-                    );
-                  })}
+              {shareType === "issue" ? (
+                <div>
+                  <label htmlFor="quick-share-category" className="mb-2 block font-bold">Issue category</label>
+                  <select
+                    id="quick-share-category"
+                    value={issueCategory}
+                    onChange={(event) => setIssueCategory(event.target.value)}
+                    className="min-h-12 w-full rounded-[10px] border border-border bg-surface px-4"
+                    required
+                  >
+                    <option value="" disabled>Select one category</option>
+                    {issueCategories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                  </select>
                 </div>
-              </fieldset>
+              ) : (
+                <fieldset>
+                  <legend className="mb-2 font-bold">Tags <span className="font-normal text-muted">(optional)</span></legend>
+                  <div className="flex flex-wrap gap-2">
+                    {tags.map((tag) => {
+                      const selected = selectedTags.includes(tag);
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setSelectedTags(selected ? selectedTags.filter((item) => item !== tag) : [...selectedTags, tag])}
+                          className={`min-h-11 rounded-full border px-3 text-sm font-bold ${selected ? "border-primary bg-[#EEF5F1] text-primary" : "border-border bg-surface hover:border-[#BDB5A6]"}`}
+                        >
+                          {tag}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
 
               <div>
                 <label htmlFor="quick-share-body" className="mb-2 block font-bold">{shareType === "review" ? "Your review" : "Your issue"}</label>

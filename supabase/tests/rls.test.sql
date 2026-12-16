@@ -1,6 +1,6 @@
 begin;
 
-select extensions.plan(40);
+select extensions.plan(45);
 
 insert into public.ppas (id, name, normalized_name, state, lga, category, status) values
   ('00000000-0000-0000-0000-000000000001', 'Visible PPA', 'visible ppa', 'Test State', 'Visible LGA', 'school', 'visible'),
@@ -31,7 +31,7 @@ set local role anon;
 
 select extensions.ok(
   (
-    select count(*) = 6
+    select count(*) = 7
     from pg_class
     where oid in (
       'public.ppas'::regclass,
@@ -39,7 +39,8 @@ select extensions.ok(
       'public.questions'::regclass,
       'public.answers'::regclass,
       'public.reports'::regclass,
-      'public.issues'::regclass
+      'public.issues'::regclass,
+      'public.issue_me_toos'::regclass
     )
       and relrowsecurity
   ),
@@ -100,6 +101,41 @@ select extensions.ok(
   'anon cannot insert or update issues'
 );
 select extensions.ok(not has_table_privilege('anon', 'public.issues', 'DELETE'), 'anon cannot delete issues');
+select extensions.ok(has_column_privilege('anon', 'public.issues', 'category', 'SELECT'), 'anon can read issue categories');
+select extensions.ok(
+  not has_table_privilege('anon', 'public.issue_me_toos', 'SELECT')
+    and not has_any_column_privilege('anon', 'public.issue_me_toos', 'SELECT'),
+  'anon cannot read issue me-too hashes'
+);
+select extensions.ok(
+  not has_table_privilege('anon', 'public.issue_me_toos', 'INSERT')
+    and not has_any_column_privilege('anon', 'public.issue_me_toos', 'INSERT')
+    and not has_table_privilege('anon', 'public.issue_me_toos', 'UPDATE')
+    and not has_any_column_privilege('anon', 'public.issue_me_toos', 'UPDATE')
+    and not has_table_privilege('anon', 'public.issue_me_toos', 'DELETE'),
+  'anon cannot write issue me-toos'
+);
+select extensions.is(
+  (
+    select count(*)
+    from pg_constraint
+    where conrelid = 'public.issue_me_toos'::regclass
+      and contype = 'u'
+      and pg_get_constraintdef(oid) = 'UNIQUE (issue_id, ip_hash)'
+  ),
+  1::bigint,
+  'issue me-toos are unique per issue and IP hash'
+);
+select extensions.is(
+  (
+    select count(*)
+    from pg_policy
+    where polrelid = 'public.issue_me_toos'::regclass
+      and (select oid from pg_roles where rolname = 'anon') = any(polroles)
+  ),
+  0::bigint,
+  'issue me-toos have no anon policies'
+);
 
 select extensions.ok(
   not has_table_privilege('anon', 'public.reports', 'INSERT')

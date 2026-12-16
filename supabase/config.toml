@@ -1,4 +1,4 @@
-project_id = "ppa-check"
+project_id = "corpscope"
 
 [db.seed]
 enabled = true

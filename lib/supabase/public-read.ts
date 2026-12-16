@@ -41,11 +41,24 @@ export type AnswerRecord = {
   created_at: string;
 };
 
+export type IssueRecord = {
+  id: string;
+  ppa_id: string;
+  display_name: string;
+  body: string;
+  category: "stipend" | "no_work" | "personal_errands" | "accommodation" | "safety" | "harassment" | "clearance" | "other";
+  rating: number | null;
+  me_too_count: number;
+  issue_status: "ongoing" | "resolved";
+  created_at: string;
+};
+
 export type PpaDetailData = {
   ppa: PpaRecord;
   reviews: ReviewRecord[];
   questions: QuestionRecord[];
   answers: AnswerRecord[];
+  issues: IssueRecord[];
 };
 
 export type ReadResult<T> =
@@ -173,7 +186,23 @@ export async function getVisiblePpaDetail(id: string): Promise<ReadResult<PpaDet
     }
   }
 
-  return { ok: true, data: { ppa: ppa as PpaRecord, reviews, questions, answers } };
+  const issues: IssueRecord[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await client.data
+      .from("issues")
+      .select("id,ppa_id,display_name,body,category,rating,me_too_count,issue_status,created_at")
+      .eq("ppa_id", id)
+      .eq("status", "visible")
+      .order("me_too_count", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    if (error) return { ok: false, error: queryError(error) };
+    issues.push(...(data as IssueRecord[]));
+    if (data.length < pageSize) break;
+  }
+
+  return { ok: true, data: { ppa: ppa as PpaRecord, reviews, questions, answers, issues } };
 }
 export type PpaSummary = PpaRecord & {
   reviewCount: number;

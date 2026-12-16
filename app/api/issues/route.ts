@@ -5,10 +5,21 @@ import { createDeleteToken, createUniqueDisplayName, hashIp, hashToken, honeypot
 import { createServiceSupabase } from "@/lib/server/supabase";
 
 const allowedTags = z.enum(["stipend paid", "work assigned", "good welfare", "accommodation", "CDS-friendly", "hostile staff", "no work"]);
+const issueCategory = z.enum([
+  "stipend",
+  "no_work",
+  "personal_errands",
+  "accommodation",
+  "safety",
+  "harassment",
+  "clearance",
+  "other",
+]);
 
 const issueSchema = z.object({
   ppaId: z.string().uuid(),
   body: z.string().trim().min(50).max(1200),
+  category: issueCategory,
   rating: z.number().int().min(1).max(5).optional(),
   tags: z.array(allowedTags).max(7).default([]),
   turnstileToken: z.string().min(1),
@@ -46,6 +57,7 @@ export async function POST(request: Request) {
     const { data, error } = await supabase.from("issues").insert({
       ppa_id: parsed.data.ppaId,
       body: parsed.data.body,
+      category: parsed.data.category,
       rating: parsed.data.rating ?? null,
       tags: parsed.data.tags,
       status: "visible",
