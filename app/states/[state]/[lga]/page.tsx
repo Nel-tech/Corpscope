@@ -28,7 +28,7 @@ export default async function LgaPage({ params }: { params: Promise<{ state: str
         <p className="mb-2 text-sm font-bold uppercase tracking-[0.1em] text-primary">{state}</p>
         <h1 className="text-3xl font-bold sm:text-4xl">PPAs in {lga}</h1>
         <p className="mt-3 text-muted">Visible places of primary assignment in this LGA.</p>
-        <div className="mt-7"><PpaResultsList title="Places of primary assignment" results={summaries.data.map((ppa) => ({ href: `/ppa/${ppa.id}`, name: ppa.name, location: `${ppa.lga}, ${ppa.state}`, averageRating: ppa.averageRating, reviewCount: ppa.reviewCount, topTags: ppa.topTags }))} /></div>
+        <div className="mt-7"><PpaResultsList title="Places of primary assignment" results={summaries.data.map((ppa) => ({ href: `/ppa/${ppa.id}`, name: ppa.name, location: [ppa.lga, ppa.state].filter(Boolean).join(", "), averageRating: ppa.averageRating, reviewCount: ppa.reviewCount, topTags: ppa.topTags }))} /></div>
       </section>
     </div>
   );

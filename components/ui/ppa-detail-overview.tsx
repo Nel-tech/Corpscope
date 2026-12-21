@@ -16,7 +16,8 @@ export type PpaTagSummary = {
 export type PpaDetailOverviewProps = {
   name: string;
   state: string;
-  lga: string;
+  lga: string | null;
+  townArea?: string | null;
   category: string;
   reviewCount: number;
   averageRating: number | null;
@@ -28,13 +29,14 @@ export function PpaDetailOverview({
   name,
   state,
   lga,
+  townArea,
   category,
   reviewCount,
   averageRating,
   ratingBreakdown,
   tags,
 }: PpaDetailOverviewProps) {
-  const location = `${lga}, ${state}`;
+  const location = [townArea, lga, state].filter(Boolean).join(", ");
 
   return (
     <section aria-labelledby="ppa-detail-heading" className="space-y-5">

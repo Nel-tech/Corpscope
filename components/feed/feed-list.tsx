@@ -12,11 +12,13 @@ const feedEntrySchema = z.object({
   ppa_id: z.string().uuid(),
   ppa_name: z.string(),
   state: z.string(),
-  lga: z.string(),
+  lga: z.string().nullable(),
   rating: z.number().int().min(1).max(5).nullable(),
   body: z.string(),
   tags: z.array(z.string()),
   me_too_count: z.number().int().nonnegative(),
+  edited_at: z.string().nullable(),
+  issue_status: z.enum(["ongoing", "resolved"]).nullable(),
 }).strict();
 
 const feedPageSchema = z.object({
@@ -85,11 +87,13 @@ export function FeedList({ initialEntries, initialCursor, state, sort }: FeedLis
                 ppaName={entry.ppa_name}
                 ppaId={entry.ppa_id}
                 state={entry.state}
-                lga={entry.lga}
+                lga={entry.lga ?? ""}
                 rating={entry.rating}
                 body={entry.body}
                 tags={entry.tags}
                 meTooCount={entry.me_too_count}
+                editedAt={entry.edited_at}
+                issueStatus={entry.issue_status}
               />
             </li>
           ))}

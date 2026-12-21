@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createServiceSupabase } from "@/lib/server/supabase";
-import { createDeleteToken, createUniqueDisplayName, hashIp, hashToken, honeypotIsEmpty, verifyTurnstile } from "@/lib/server/security";
+import { createDeleteToken, createUniqueDisplayName, hashToken } from "@/lib/server/security";
+import { guardPublicWrite } from "@/lib/server/public-write-guard";
+import { releaseSubmissionSlot } from "@/lib/server/submission-limit";
+import { patchPublicItem } from "@/lib/server/public-item-edit";
 
 const questionSchema = z.object({
   ppaId: z.string().uuid(),
@@ -10,51 +13,50 @@ const questionSchema = z.object({
   website: z.string().max(0).optional().default(""),
 }).strict();
 
+// PATCH edits a public question only when its private delete token matches.
+export async function PATCH(request: Request) {
+  return patchPublicItem(request, "question");
+}
+
 // This route is the public question write path; Zod, honeypot, Turnstile and the service role are enforced only on the server.
 export async function POST(request: Request) {
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
   const parsed = questionSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the question." }, { status: 400 });
-  if (!honeypotIsEmpty(parsed.data.website)) return NextResponse.json({ error: "Submission blocked." }, { status: 400 });
-  if (/https?:\/\/|www\./i.test(parsed.data.body)) return NextResponse.json({ error: "Do not add links to a question." }, { status: 400 });
-  if (/\b(idiot|stupid|useless fool)\b/i.test(parsed.data.body)) return NextResponse.json({ error: "Remove insulting language and describe the issue calmly." }, { status: 400 });
-
-  const turnstile = await verifyTurnstile(request, parsed.data.turnstileToken);
-  if (!turnstile.ok) return NextResponse.json({ error: turnstile.error }, { status: 400 });
-
+  let reservationId: string | null = null;
   try {
-    const ipHash = hashIp(request);
     const supabase = createServiceSupabase();
-    const displayName = await createUniqueDisplayName(supabase);
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-
-    const [ppa, questions, answers] = await Promise.all([
-      supabase.from("ppas").select("id,status").eq("id", parsed.data.ppaId).maybeSingle(),
-      supabase.from("questions").select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", since),
-      supabase.from("answers").select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", since),
-    ]);
+    const ppa = await supabase.from("ppas").select("id,status").eq("id", parsed.data.ppaId).maybeSingle();
     if (ppa.error) throw ppa.error;
     if (!ppa.data || ppa.data.status !== "visible") return NextResponse.json({ error: "This PPA is not available." }, { status: 404 });
-    if (questions.error) throw questions.error;
-    if (answers.error) throw answers.error;
-    if ((questions.count ?? 0) + (answers.count ?? 0) >= 10) {
-      return NextResponse.json({ error: "You have reached the 10-question-and-answer limit for today." }, { status: 429 });
-    }
+    const guard = await guardPublicWrite(request, parsed.data, { rateLimit: "qna", text: parsed.data.body, minLength: 20, maxLength: 800 });
+    if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status });
+    reservationId = guard.eventId;
 
     const deleteToken = createDeleteToken();
+    const displayName = await createUniqueDisplayName(supabase);
     const { data, error } = await supabase.from("questions").insert({
       ppa_id: parsed.data.ppaId,
       body: parsed.data.body,
       status: "visible",
       report_count: 0,
-      ip_hash: ipHash,
+      ip_hash: guard.visitorHash,
       delete_token_hash: hashToken(deleteToken),
       display_name: displayName,
     }).select("id").single();
-    if (error) throw error;
+    if (error) {
+      await releaseSubmissionSlot(supabase, reservationId);
+      reservationId = null;
+      throw error;
+    }
+    reservationId = null;
     return NextResponse.json({ id: data.id, deleteToken }, { status: 201 });
   } catch (error) {
+    if (reservationId) {
+      try { await releaseSubmissionSlot(createServiceSupabase(), reservationId); }
+      catch (releaseError) { console.error("Could not release question quota reservation", releaseError); }
+    }
     console.error("Question insert failed", error);
     return NextResponse.json({ error: "We could not save the question. Try again." }, { status: 500 });
   }

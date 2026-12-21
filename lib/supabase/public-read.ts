@@ -10,7 +10,8 @@ export type PpaRecord = {
   name: string;
   normalized_name: string;
   state: string;
-  lga: string;
+  lga: string | null;
+  town_area?: string | null;
   category: "school" | "bank" | "hospital" | "government" | "ngo" | "other";
 };
 
@@ -23,6 +24,7 @@ export type ReviewRecord = {
   body: string;
   batch: string | null;
   created_at: string;
+  edited_at: string | null;
 };
 
 export type QuestionRecord = {
@@ -31,6 +33,7 @@ export type QuestionRecord = {
   display_name: string;
   body: string;
   created_at: string;
+  edited_at: string | null;
 };
 
 export type AnswerRecord = {
@@ -39,6 +42,7 @@ export type AnswerRecord = {
   body: string;
   batch: string | null;
   created_at: string;
+  edited_at: string | null;
 };
 
 export type IssueRecord = {
@@ -51,6 +55,7 @@ export type IssueRecord = {
   me_too_count: number;
   issue_status: "ongoing" | "resolved";
   created_at: string;
+  edited_at: string | null;
 };
 
 export type PpaDetailData = {
@@ -93,7 +98,7 @@ export async function searchVisiblePpas(query: string): Promise<ReadResult<PpaRe
   const escaped = query.trim().replace(/[\\%_]/g, "\\$&");
   const { data, error } = await client.data
     .from("ppas")
-    .select("id,name,normalized_name,state,lga,category")
+    .select("id,name,normalized_name,state,lga,town_area,category")
     .eq("status", "visible")
     .ilike("name", `%${escaped}%`)
     .order("name")
@@ -107,7 +112,7 @@ export async function listVisiblePpas(): Promise<ReadResult<PpaRecord[]>> {
   if (!client.ok) return client;
   const { data, error } = await client.data
     .from("ppas")
-    .select("id,name,normalized_name,state,lga,category")
+    .select("id,name,normalized_name,state,lga,town_area,category")
     .eq("status", "visible")
     .order("name")
     .limit(500);
@@ -120,7 +125,7 @@ export async function listVisiblePpasInLocation(state: string, lga?: string): Pr
   if (!client.ok) return client;
   let request = client.data
     .from("ppas")
-    .select("id,name,normalized_name,state,lga,category")
+    .select("id,name,normalized_name,state,lga,town_area,category")
     .eq("status", "visible")
     .eq("state", state);
   if (lga) request = request.eq("lga", lga);
@@ -134,7 +139,7 @@ export async function getVisiblePpaDetail(id: string): Promise<ReadResult<PpaDet
   if (!client.ok) return client;
   const { data: ppa, error: ppaError } = await client.data
     .from("ppas")
-    .select("id,name,normalized_name,state,lga,category")
+    .select("id,name,normalized_name,state,lga,town_area,category")
     .eq("id", id)
     .eq("status", "visible")
     .maybeSingle();
@@ -146,7 +151,7 @@ export async function getVisiblePpaDetail(id: string): Promise<ReadResult<PpaDet
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await client.data
       .from("reviews")
-      .select("id,ppa_id,display_name,rating,tags,body,batch,created_at")
+      .select("id,ppa_id,display_name,rating,tags,body,batch,created_at,edited_at")
       .eq("ppa_id", id)
       .eq("status", "visible")
       .order("id")
@@ -160,7 +165,7 @@ export async function getVisiblePpaDetail(id: string): Promise<ReadResult<PpaDet
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await client.data
       .from("questions")
-      .select("id,ppa_id,display_name,body,created_at")
+      .select("id,ppa_id,display_name,body,created_at,edited_at")
       .eq("ppa_id", id)
       .eq("status", "visible")
       .order("id")
@@ -175,7 +180,7 @@ export async function getVisiblePpaDetail(id: string): Promise<ReadResult<PpaDet
     for (let offset = 0; ; offset += pageSize) {
       const { data, error } = await client.data
         .from("answers")
-        .select("id,question_id,body,batch,created_at")
+        .select("id,question_id,body,batch,created_at,edited_at")
         .in("question_id", questions.map((question) => question.id))
         .eq("status", "visible")
         .order("id")
@@ -190,7 +195,7 @@ export async function getVisiblePpaDetail(id: string): Promise<ReadResult<PpaDet
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await client.data
       .from("issues")
-      .select("id,ppa_id,display_name,body,category,rating,me_too_count,issue_status,created_at")
+      .select("id,ppa_id,display_name,body,category,rating,me_too_count,issue_status,created_at,edited_at")
       .eq("ppa_id", id)
       .eq("status", "visible")
       .order("me_too_count", { ascending: false })

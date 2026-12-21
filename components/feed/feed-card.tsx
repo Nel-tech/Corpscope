@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Flag, ThumbsUp } from "lucide-react";
 import { useEffect, useState } from "react";
+import { OwnerMenu } from "@/components/forms/item-actions";
+import { TurnstileWidget } from "@/components/forms/turnstile";
 
 export type FeedCardProps = {
   postId: string;
@@ -17,6 +19,8 @@ export type FeedCardProps = {
   body: string;
   tags: string[];
   meTooCount: number;
+  editedAt: string | null;
+  issueStatus: "ongoing" | "resolved" | null;
 };
 
 const timeUnits: Array<{ unit: Intl.RelativeTimeFormatUnit; seconds: number }> = [
@@ -64,6 +68,8 @@ export function FeedCard({
   body,
   tags,
   meTooCount,
+  editedAt,
+  issueStatus,
 }: FeedCardProps) {
   const meTooKey = `ppa-feed-me-too-${type}-${postId}`;
   const reportKey = `ppa-feed-report-${type}-${postId}`;
@@ -74,6 +80,9 @@ export function FeedCard({
   const [busyAction, setBusyAction] = useState<"me-too" | "report" | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [challengeAction, setChallengeAction] = useState<"me-too" | "report" | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [website, setWebsite] = useState("");
 
   useEffect(() => {
     const updateTime = () => setRelativeTime(formatRelativeTime(createdAt));
@@ -90,7 +99,7 @@ export function FeedCard({
   async function submitAction(action: "me-too" | "report") {
     const key = action === "me-too" ? meTooKey : reportKey;
     const alreadyDone = action === "me-too" ? hasReacted : hasReported;
-    if (alreadyDone || busyAction) return;
+    if (alreadyDone || busyAction || !turnstileToken) return;
     if (readAction(key)) {
       if (action === "me-too") setHasReacted(true);
       else setHasReported(true);
@@ -107,10 +116,28 @@ export function FeedCard({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(action === "me-too"
-          ? { targetId: postId, targetType: type }
-          : { targetType: type, targetId: postId }),
+          ? { targetId: postId, targetType: type, turnstileToken, website }
+          : { targetType: type, targetId: postId, turnstileToken, website }),
       });
       const payload = await response.json().catch(() => ({}));
+      if (response.status === 409) {
+        try {
+          saveAction(key);
+        } catch {
+          setStatus("The action was already recorded, but this browser could not save the duplicate check.");
+        }
+        if (action === "me-too") {
+          setHasReacted(true);
+          const currentCount = Number(response.headers.get("x-me-too-count"));
+          if (Number.isFinite(currentCount)) setCount(currentCount);
+        } else {
+          setHasReported(true);
+        }
+        setChallengeAction(null);
+        setTurnstileToken("");
+        setStatus(payload.error ?? (action === "me-too" ? "You have already added your support." : "You have already reported this post."));
+        return;
+      }
       if (!response.ok) {
         setError(payload.error ?? (action === "me-too" ? "Could not record your support. Please try again." : "Could not send your report. Please try again."));
         return;
@@ -123,6 +150,7 @@ export function FeedCard({
           ? "Your support was recorded, but this browser could not save the duplicate check."
           : "Your report was sent, but this browser could not save the duplicate check.");
       }
+      setChallengeAction(null);
 
       if (action === "me-too") {
         setHasReacted(true);
@@ -153,7 +181,7 @@ export function FeedCard({
         <Link href={`/ppa/${ppaId}`} className="font-bold text-primary underline-offset-4 hover:underline">
           {ppaName}
         </Link>
-        <span className="text-muted">{lga}, {state}</span>
+        <span className="text-muted">{lga ? `${lga}, ` : ""}{state}</span>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -169,6 +197,7 @@ export function FeedCard({
       </div>
 
       <p className="mt-4 whitespace-pre-wrap leading-7">{body}</p>
+      {editedAt ? <p className="mt-2 text-xs font-bold uppercase tracking-wide text-muted">Edited</p> : null}
 
       {tags.length > 0 ? (
         <ul className="mt-4 flex flex-wrap gap-2" aria-label="Post tags">
@@ -180,10 +209,20 @@ export function FeedCard({
         </ul>
       ) : null}
 
+      {challengeAction ? (
+        <form onSubmit={(event) => { event.preventDefault(); void submitAction(challengeAction); }} className="mt-4 space-y-3 rounded-[10px] border border-border bg-canvas p-3">
+          <div className="hidden" aria-hidden="true"><label htmlFor={`feed-website-${postId}`}>Website</label><input id={`feed-website-${postId}`} tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} /></div>
+          <TurnstileWidget onToken={setTurnstileToken} />
+          <button type="submit" disabled={Boolean(busyAction) || !turnstileToken} className="min-h-11 rounded-[10px] bg-primary px-4 font-bold text-white disabled:opacity-60">
+            {busyAction ? "Sending…" : challengeAction === "report" ? "Send report" : "Confirm Me too"}
+          </button>
+          <button type="button" onClick={() => { setChallengeAction(null); setTurnstileToken(""); }} className="ml-2 min-h-11 px-3 text-sm font-bold text-muted">Cancel</button>
+        </form>
+      ) : null}
       <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
         <button
           type="button"
-          onClick={() => submitAction("me-too")}
+          onClick={() => setChallengeAction("me-too")}
           disabled={Boolean(busyAction) || hasReacted}
           aria-pressed={hasReacted}
           className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-border px-3 font-bold text-ink hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60"
@@ -193,13 +232,14 @@ export function FeedCard({
         </button>
         <button
           type="button"
-          onClick={() => submitAction("report")}
+          onClick={() => setChallengeAction("report")}
           disabled={Boolean(busyAction) || hasReported}
           className="inline-flex min-h-11 items-center gap-2 rounded-[10px] px-3 font-bold text-muted underline-offset-4 hover:text-danger hover:underline disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Flag aria-hidden="true" size={16} />
           {busyAction === "report" ? "Reporting…" : hasReported ? "Reported" : "Report"}
         </button>
+        <OwnerMenu targetType={type} targetId={postId} body={body} edited={Boolean(editedAt)} issueStatus={issueStatus ?? undefined} />
       </div>
       {status ? <p className="mt-3 text-sm text-primary" role="status">{status}</p> : null}
       {error ? <p className="mt-3 text-sm font-bold text-danger" role="alert">{error}</p> : null}

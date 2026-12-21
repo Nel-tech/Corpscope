@@ -18,6 +18,7 @@ export function ReviewForm({ ppaId, ppaName }: { ppaId: string; ppaName: string 
   const [turnstileToken, setTurnstileToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deleteTokenNotice, setDeleteTokenNotice] = useState("");
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,17 +26,30 @@ export function ReviewForm({ ppaId, ppaName }: { ppaId: string; ppaName: string 
     if (!rating) return setError("Choose a rating from 1 to 5.");
     if (!turnstileToken) return setError("Complete the submission check first.");
     setBusy(true);
-    const response = await fetch("/api/reviews", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ppaId, rating, tags: selectedTags, body, batch: batch || undefined, turnstileToken, website }),
-    });
-    const payload = await response.json();
-    setBusy(false);
-    if (!response.ok) return setError(payload.error ?? "Could not save your review.");
-    localStorage.setItem(`ppa-review-${payload.id}`, payload.deleteToken);
-    sessionStorage.setItem("ppa-review-thankyou", payload.id);
-    router.push(`/ppa/${ppaId}?review=thanks`);
+    try {
+      const response = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ppaId, rating, tags: selectedTags, body, batch: batch || undefined, turnstileToken, website }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(payload.error ?? "Could not save your review.");
+        return;
+      }
+      try {
+        localStorage.setItem(`ppa-review-${payload.id}`, payload.deleteToken);
+      } catch {
+        setDeleteTokenNotice(payload.deleteToken);
+        setError("Your review was saved, but this browser could not store its delete token. Copy and keep the token below.");
+        return;
+      }
+      router.push(`/ppa/${ppaId}?review=thanks`);
+    } catch {
+      setError("Could not save your review. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -48,6 +62,7 @@ export function ReviewForm({ ppaId, ppaName }: { ppaId: string; ppaName: string 
       <div className="hidden" aria-hidden="true"><label htmlFor="review-website">Website</label><input id="review-website" tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} /></div>
       <TurnstileWidget onToken={setTurnstileToken} />
       {error ? <InlineError id="review-error">{error}</InlineError> : null}
+      {deleteTokenNotice ? <p className="break-all rounded-[10px] border border-border bg-canvas p-3 text-sm" role="status">Private delete token — keep it safe: <code>{deleteTokenNotice}</code></p> : null}
       <Button type="submit" disabled={busy}>{busy ? "Saving..." : "Submit review"}</Button>
     </form>
   );

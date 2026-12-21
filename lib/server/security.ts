@@ -1,9 +1,11 @@
 import "server-only";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 
 const DISPLAY_ADJECTIVES = ["Quiet", "Brave", "Sunny", "Gentle", "Calm", "Bright", "Kind", "Steady"];
 const DISPLAY_NOUNS = ["Mango", "Kite", "River", "Palm", "Dove", "Cedar", "Drum", "Sparrow"];
+const turnstileResultSchema = z.object({ success: z.boolean() }).passthrough();
 
 export function normalizeText(value: string) {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
@@ -66,15 +68,21 @@ export async function verifyTurnstile(request: Request, token: string) {
   form.append("secret", secret);
   form.append("response", token);
   form.append("remoteip", getClientIp(request));
-  const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    body: form,
-  });
-  if (!response.ok) return { ok: false, error: "Could not verify submission. Try again." };
-  const result = await response.json() as { success?: boolean };
-  return result.success
-    ? { ok: true as const }
-    : { ok: false as const, error: "Check the submission challenge and try again." };
+  try {
+    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: form,
+    });
+    if (!response.ok) return { ok: false, error: "Could not verify submission. Try again." };
+    const result = turnstileResultSchema.safeParse(await response.json());
+    if (!result.success) return { ok: false, error: "Could not verify submission. Try again." };
+    return result.data.success
+      ? { ok: true as const }
+      : { ok: false as const, error: "Check the submission challenge and try again." };
+  } catch (error) {
+    console.error("Turnstile verification request failed", error);
+    return { ok: false, error: "Could not verify submission. Check your connection and try again." };
+  }
 }
 
 export function honeypotIsEmpty(value: string) {

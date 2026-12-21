@@ -24,7 +24,7 @@ type PpaMatch = {
   id: string;
   name: string;
   state: string;
-  lga: string;
+  lga: string | null;
 };
 
 function sentenceCount(value: string) {
@@ -48,6 +48,7 @@ export function QuickShare() {
   const [turnstileKey, setTurnstileKey] = useState(0);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const [deleteTokenNotice, setDeleteTokenNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const searchId = "quick-share-ppa-search";
@@ -152,7 +153,9 @@ export function QuickShare() {
       try {
         window.localStorage.setItem(`ppa-${shareType}-${payload.id}`, payload.deleteToken);
       } catch {
-        setError("Your update was saved, but this browser could not securely store its delete token. Copy it from your browser response before leaving this page.");
+        setDeleteTokenNotice(payload.deleteToken);
+        setStatus("Your update was saved, but this browser could not store its delete token. Copy and keep the token below.");
+        router.refresh();
         return;
       }
       setStatus(`Thanks for sharing. Your ${shareType} is saved, and its delete token is stored on this device.`);
@@ -255,7 +258,7 @@ export function QuickShare() {
                           className="min-h-12 w-full rounded-md px-3 py-2 text-left hover:bg-canvas"
                         >
                           <span className="block font-bold">{match.name}</span>
-                          <span className="block text-sm text-muted">{match.lga}, {match.state}</span>
+                          <span className="block text-sm text-muted">{[match.lga, match.state].filter(Boolean).join(", ")}</span>
                         </button>
                       </li>
                     ))}
@@ -264,7 +267,7 @@ export function QuickShare() {
                 {lookupError ? <p className="mt-2 text-sm font-bold text-danger" role="alert">{lookupError}</p> : null}
                 {selectedPpa ? (
                   <p id="quick-share-ppa-location" className="mt-2 text-sm text-muted">
-                    Location: {selectedPpa.lga}, {selectedPpa.state}
+                    Location: {[selectedPpa.lga, selectedPpa.state].filter(Boolean).join(", ")}
                   </p>
                 ) : query.trim().length >= 2 && !lookupError && matches.length === 0 ? (
                   <p className="mt-2 text-sm text-muted" aria-live="polite">Searching for matching PPAs…</p>
@@ -352,6 +355,7 @@ export function QuickShare() {
               <TurnstileWidget key={turnstileKey} onToken={setTurnstileToken} />
               {error ? <InlineError id="quick-share-error">{error}</InlineError> : null}
               {status ? <p className="text-sm font-bold text-primary" role="status">{status}</p> : null}
+              {deleteTokenNotice ? <p className="break-all rounded-[10px] border border-border bg-canvas p-3 text-sm" role="status">Private delete token — keep it safe: <code>{deleteTokenNotice}</code></p> : null}
               <div className="flex flex-wrap justify-end gap-3">
                 <Button type="button" variant="secondary" onClick={closeModal} disabled={busy}>Cancel</Button>
                 <Button type="submit" disabled={busy}>{busy ? "Sharing…" : `Submit ${shareType}`}</Button>

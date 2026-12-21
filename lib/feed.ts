@@ -18,11 +18,13 @@ const feedEntrySchema = z.object({
   ppa_id: z.string().uuid(),
   ppa_name: z.string(),
   state: z.string(),
-  lga: z.string(),
+  lga: z.string().nullable(),
   rating: z.number().int().min(1).max(5).nullable(),
   body: z.string(),
   tags: z.array(z.string()),
   me_too_count: z.number().int().nonnegative(),
+  edited_at: z.string().datetime({ offset: true }).nullable(),
+  issue_status: z.enum(["ongoing", "resolved"]).nullable(),
 }).strict();
 
 const baseCursorSchema = z.object({
@@ -135,7 +137,7 @@ export async function getHomeFeed(params: FeedParams): Promise<FeedReadResult<Fe
 
   let request = client.data
     .from("home_feed")
-    .select("post_id,post_type,created_at,display_name,ppa_id,ppa_name,state,lga,rating,body,tags,me_too_count");
+    .select("post_id,post_type,created_at,display_name,ppa_id,ppa_name,state,lga,rating,body,tags,me_too_count,edited_at,issue_status");
   if (state) request = request.eq("state", state);
   if (cursor) request = request.or(cursorFilter(cursor));
 

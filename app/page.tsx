@@ -6,7 +6,8 @@ import { FeedList } from "@/components/feed/feed-list";
 import { ErrorState } from "@/components/ui/error-state";
 import { PpaResultsList } from "@/components/ui/ppa-results-list";
 import { PpaSearchForm } from "@/components/ui/ppa-search-form";
-import { getHomeFeed, listHomeFeedStates } from "@/lib/feed";
+import { getHomeFeed } from "@/lib/feed";
+import { nigerianLocations } from "@/lib/locations";
 import { searchVisiblePpas, summarizeVisiblePpas } from "@/lib/supabase/public-read";
 import { searchParamsSchema } from "./route-validation";
 
@@ -33,14 +34,13 @@ export default async function HomePage({
   const invalidSearch = rawParams.q !== undefined && !parsedSearch.success;
   const query = parsedSearch.success ? parsedSearch.data.q ?? "" : "";
   const hasQuery = query.length > 0;
-  const [ppaResult, feedResult, statesResult] = await Promise.all([
+  const [ppaResult, feedResult] = await Promise.all([
     hasQuery ? searchVisiblePpas(query) : Promise.resolve(null),
     getHomeFeed({
       state: filters.state,
       sort: filters.sort === "me-too" ? "me-too" : "all",
       cursor: filters.cursor,
     }),
-    listHomeFeedStates(),
   ]);
   const summaryResult = ppaResult?.ok ? await summarizeVisiblePpas(ppaResult.data) : null;
   const feed = feedResult.ok ? feedResult.data : null;
@@ -88,7 +88,7 @@ export default async function HomePage({
               results={summaryResult.data.map((ppa) => ({
                 href: `/ppa/${ppa.id}`,
                 name: ppa.name,
-                location: `${ppa.lga}, ${ppa.state}`,
+                location: [ppa.lga, ppa.state].filter(Boolean).join(", "),
                 averageRating: ppa.averageRating,
                 reviewCount: ppa.reviewCount,
                 topTags: ppa.topTags,
@@ -112,7 +112,7 @@ export default async function HomePage({
             <label htmlFor="feed-state" className="mb-1 block text-sm font-bold">My state</label>
             <select id="feed-state" name="state" defaultValue={selectedState} className="min-h-11 w-full rounded-[10px] border border-border bg-surface px-3">
               <option value="">All states</option>
-              {statesResult.ok ? statesResult.data.map((state) => <option key={state} value={state}>{state}</option>) : null}
+              {nigerianLocations.map(({ state }) => <option key={state} value={state}>{state}</option>)}
             </select>
           </div>
           <div>

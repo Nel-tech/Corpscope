@@ -28,24 +28,37 @@ export function AskQuestionModal({ ppaId }: { ppaId: string }) {
   const [token, setToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deleteTokenNotice, setDeleteTokenNotice] = useState("");
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     if (!token) return setError("Complete the submission check first.");
     setBusy(true);
-    const response = await fetch("/api/questions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ppaId, body, turnstileToken: token, website }),
-    });
-    const payload = await response.json();
-    setBusy(false);
-    if (!response.ok) return setError(payload.error ?? "Could not save the question.");
-    localStorage.setItem(`ppa-question-${payload.id}`, payload.deleteToken);
-    setOpen(false);
-    setBody("");
-    router.refresh();
+    try {
+      const response = await fetch("/api/questions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ppaId, body, turnstileToken: token, website }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) return setError(payload.error ?? "Could not save the question.");
+      try {
+        localStorage.setItem(`ppa-question-${payload.id}`, payload.deleteToken);
+      } catch {
+        setDeleteTokenNotice(payload.deleteToken);
+        setError("Your question was posted, but this browser could not store its delete token. Copy and keep the token below.");
+        router.refresh();
+        return;
+      }
+      setOpen(false);
+      setBody("");
+      router.refresh();
+    } catch {
+      setError("Could not save the question. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -62,6 +75,7 @@ export function AskQuestionModal({ ppaId }: { ppaId: string }) {
             <div className="hidden" aria-hidden="true"><label htmlFor="qna-question-website">Website</label><input id="qna-question-website" tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} /></div>
             <TurnstileWidget onToken={setToken} />
             {error ? <InlineError id="question-error">{error}</InlineError> : null}
+            {deleteTokenNotice ? <p className="break-all rounded-[10px] border border-border bg-canvas p-3 text-sm" role="status">Private delete token — keep it safe: <code>{deleteTokenNotice}</code></p> : null}
             <Button type="submit" disabled={busy}>{busy ? "Posting..." : "Post question"}</Button>
           </form>
         </Modal>
@@ -79,24 +93,37 @@ export function AnswerQuestionModal({ questionId }: { questionId: string }) {
   const [token, setToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deleteTokenNotice, setDeleteTokenNotice] = useState("");
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     if (!token) return setError("Complete the submission check first.");
     setBusy(true);
-    const response = await fetch("/api/answers", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ questionId, body, batch: batch || undefined, turnstileToken: token, website }),
-    });
-    const payload = await response.json();
-    setBusy(false);
-    if (!response.ok) return setError(payload.error ?? "Could not save the answer.");
-    localStorage.setItem(`ppa-answer-${payload.id}`, payload.deleteToken);
-    setOpen(false);
-    setBody("");
-    router.refresh();
+    try {
+      const response = await fetch("/api/answers", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ questionId, body, batch: batch || undefined, turnstileToken: token, website }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) return setError(payload.error ?? "Could not save the answer.");
+      try {
+        localStorage.setItem(`ppa-answer-${payload.id}`, payload.deleteToken);
+      } catch {
+        setDeleteTokenNotice(payload.deleteToken);
+        setError("Your answer was posted, but this browser could not store its delete token. Copy and keep the token below.");
+        router.refresh();
+        return;
+      }
+      setOpen(false);
+      setBody("");
+      router.refresh();
+    } catch {
+      setError("Could not save the answer. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -113,6 +140,7 @@ export function AnswerQuestionModal({ questionId }: { questionId: string }) {
             <div className="hidden" aria-hidden="true"><label htmlFor={`answer-website-${questionId}`}>Website</label><input id={`answer-website-${questionId}`} tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} /></div>
             <TurnstileWidget onToken={setToken} />
             {error ? <InlineError id={`answer-error-${questionId}`}>{error}</InlineError> : null}
+            {deleteTokenNotice ? <p className="break-all rounded-[10px] border border-border bg-canvas p-3 text-sm" role="status">Private delete token — keep it safe: <code>{deleteTokenNotice}</code></p> : null}
             <Button type="submit" disabled={busy}>{busy ? "Posting..." : "Post answer"}</Button>
           </form>
         </Modal>

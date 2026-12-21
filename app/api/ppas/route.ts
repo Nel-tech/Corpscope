@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createServiceSupabase } from "@/lib/server/supabase";
-import { honeypotIsEmpty, normalizeText, verifyTurnstile } from "@/lib/server/security";
-import { findLgaLocation } from "@/lib/locations";
+import { normalizeText } from "@/lib/server/security";
+import { findLgaLocation, findStateLocation } from "@/lib/locations";
+import { guardPublicWrite } from "@/lib/server/public-write-guard";
+import { releaseSubmissionSlot } from "@/lib/server/submission-limit";
 
 const categorySchema = z.enum(["school", "bank", "hospital", "government", "ngo", "other"]);
 
 const addPpaSchema = z.object({
   name: z.string().trim().min(3).max(160),
   state: z.string().trim().min(2).max(80),
-  lga: z.string().trim().min(2).max(80),
+  lga: z.string().trim().min(2).max(80).optional().or(z.literal("")),
+  townArea: z.string().trim().max(120).optional().default(""),
   category: categorySchema,
   turnstileToken: z.string().min(1),
   website: z.string().max(0).optional().default(""),
@@ -34,32 +37,52 @@ export async function POST(request: Request) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
   const parsed = addPpaSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the form fields." }, { status: 400 });
-  if (!honeypotIsEmpty(parsed.data.website)) return NextResponse.json({ error: "Submission blocked." }, { status: 400 });
-  const location = findLgaLocation(parsed.data.state, parsed.data.lga);
+  const stateLocation = findStateLocation(parsed.data.state);
+  const location = parsed.data.lga
+    ? findLgaLocation(parsed.data.state, parsed.data.lga)
+    : stateLocation ? { state: stateLocation.state, lga: null } : undefined;
   if (!location) return NextResponse.json({ error: "Choose a valid Nigerian state and an LGA within that state." }, { status: 400 });
 
-  const turnstile = await verifyTurnstile(request, parsed.data.turnstileToken);
-  if (!turnstile.ok) return NextResponse.json({ error: turnstile.error }, { status: 400 });
-
+  let reservationId: string | null = null;
   try {
     const supabase = createServiceSupabase();
     const normalizedName = normalizeText(parsed.data.name);
-    const exact = await supabase.from("ppas").select("id,name,state,lga,category,status")
-      .eq("normalized_name", normalizedName).eq("state", location.state).eq("lga", location.lga).maybeSingle();
+    let exactQuery = supabase.from("ppas").select("id,name,state,lga,town_area,category,status")
+      .eq("normalized_name", normalizedName).eq("state", location.state);
+    exactQuery = location.lga === null ? exactQuery.is("lga", null) : exactQuery.eq("lga", location.lga);
+    const exact = await exactQuery.maybeSingle();
     if (exact.error) throw exact.error;
     if (exact.data) return NextResponse.json({ error: "This PPA is already listed." , ppa: exact.data }, { status: 409 });
 
+    const guard = await guardPublicWrite(request, parsed.data, {
+      rateLimit: "ppa",
+      text: parsed.data.name,
+      minLength: 3,
+      maxLength: 160,
+    });
+    if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status });
+    reservationId = guard.eventId;
     const { data, error } = await supabase.from("ppas").insert({
       name: parsed.data.name,
       normalized_name: normalizedName,
       state: location.state,
       lga: location.lga,
+      town_area: parsed.data.townArea || null,
       category: parsed.data.category,
       status: "visible",
-    }).select("id,name,state,lga,category").single();
-    if (error) throw error;
+    }).select("id,name,state,lga,town_area,category").single();
+    if (error) {
+      await releaseSubmissionSlot(supabase, reservationId);
+      reservationId = null;
+      throw error;
+    }
+    reservationId = null;
     return NextResponse.json({ ppa: data }, { status: 201 });
   } catch (error) {
+    if (reservationId) {
+      try { await releaseSubmissionSlot(createServiceSupabase(), reservationId); }
+      catch (releaseError) { console.error("Could not release PPA quota reservation", releaseError); }
+    }
     console.error("PPA insert failed", error);
     return NextResponse.json({ error: "We could not add the PPA. Try again." }, { status: 500 });
   }
@@ -72,7 +95,7 @@ export async function GET(request: Request) {
   if (!query.success) return NextResponse.json({ matches: [] });
   try {
     const supabase = createServiceSupabase();
-    const { data, error } = await supabase.from("ppas").select("id,name,state,lga,category").eq("status", "visible").limit(1000);
+    const { data, error } = await supabase.from("ppas").select("id,name,state,lga,town_area,category").eq("status", "visible").limit(1000);
     if (error) throw error;
     const needle = normalizeText(query.data);
     const matches = (data ?? []).map((ppa) => {

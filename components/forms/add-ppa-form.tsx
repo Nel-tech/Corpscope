@@ -14,12 +14,13 @@ export function AddPpaForm() {
   const [name, setName] = useState("");
   const [state, setState] = useState("");
   const [lga, setLga] = useState("");
+  const [townArea, setTownArea] = useState("");
   const selectedState = nigerianLocations.find((location) => location.state === state);
   const [category, setCategory] = useState<(typeof categories)[number]>("other");
   const [website, setWebsite] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
   const [error, setError] = useState("");
-  const [matches, setMatches] = useState<Array<{ id: string; name: string; state: string; lga: string; similarity: number }>>([]);
+  const [matches, setMatches] = useState<Array<{ id: string; name: string; state: string; lga: string | null; similarity: number }>>([]);
   const [busy, setBusy] = useState(false);
 
   async function checkMatches(value = name) {
@@ -38,7 +39,7 @@ export function AddPpaForm() {
     const response = await fetch("/api/ppas", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, state, lga, category, turnstileToken, website }),
+      body: JSON.stringify({ name, state, lga, townArea, category, turnstileToken, website }),
     });
     const payload = await response.json();
     setBusy(false);
@@ -55,7 +56,7 @@ export function AddPpaForm() {
           <div className="mt-3 rounded-[10px] border border-accent bg-[#FFF8E6] p-4" aria-live="polite">
             <p className="font-bold">Did you mean?</p>
             <ul className="mt-2 space-y-2">
-              {matches.map((match) => <li key={match.id}><a className="inline-flex min-h-11 items-center text-primary underline" href={`/ppa/${match.id}`}>{match.name} — {match.lga}, {match.state}</a></li>)}
+              {matches.map((match) => <li key={match.id}><a className="inline-flex min-h-11 items-center text-primary underline" href={`/ppa/${match.id}`}>{match.name} — {[match.lga, match.state].filter(Boolean).join(", ")}</a></li>)}
             </ul>
           </div>
         ) : null}
@@ -84,13 +85,16 @@ export function AddPpaForm() {
             value={lga}
             onChange={(event) => setLga(event.target.value)}
             className="min-h-12 w-full rounded-[10px] border border-border bg-surface px-4 disabled:cursor-not-allowed disabled:bg-canvas"
-            required
             disabled={!selectedState}
           >
-            <option value="" disabled>Select an LGA</option>
+            <option value="">I’m not sure of the LGA</option>
             {selectedState?.lgas.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
         </div>
+      </div>
+      <div>
+        <label htmlFor="ppa-town-area" className="mb-2 block font-bold">Town or area <span className="font-normal text-muted">(optional)</span></label>
+        <input id="ppa-town-area" value={townArea} onChange={(event) => setTownArea(event.target.value)} maxLength={120} className="min-h-12 w-full rounded-[10px] border border-border bg-surface px-4" placeholder="For example, Garki or Wuse" />
       </div>
       <fieldset>
         <legend className="mb-2 font-bold">Category</legend>

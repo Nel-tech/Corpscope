@@ -39,22 +39,28 @@ export default async function PpaPage({ params, searchParams }: { params: Promis
 
   return (
     <div className="container-shell py-10 sm:py-12">
-      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "States", href: "/states" }, { label: ppa.state, href: `/states/${toRouteSlug(ppa.state)}` }, { label: ppa.lga, href: `/states/${toRouteSlug(ppa.state)}/${toRouteSlug(ppa.lga)}` }, { label: ppa.name }]} />
+      <Breadcrumbs items={[
+        { label: "Home", href: "/" },
+        { label: "States", href: "/states" },
+        { label: ppa.state, href: `/states/${toRouteSlug(ppa.state)}` },
+        ...(ppa.lga ? [{ label: ppa.lga, href: `/states/${toRouteSlug(ppa.state)}/${toRouteSlug(ppa.lga)}` }] : []),
+        { label: ppa.name },
+      ]} />
       {thankYou ? (
         <div className="mt-6 rounded-card border border-primary/30 bg-[#EEF5F1] p-5" role="status">
           <h2 className="text-xl font-bold text-primary">Thank you for sharing.</h2>
           <p className="mt-2 text-muted">Your review is now visible. Keep this browser open to remove it yourself later.</p>
         </div>
       ) : null}
-      <div className="mt-6"><PpaDetailOverview name={ppa.name} state={ppa.state} lga={ppa.lga} category={ppa.category} reviewCount={reviews.length} averageRating={average} ratingBreakdown={ratingBreakdown} tags={tags} /></div>
+      <div className="mt-6"><PpaDetailOverview name={ppa.name} state={ppa.state} lga={ppa.lga} townArea={ppa.town_area} category={ppa.category} reviewCount={reviews.length} averageRating={average} ratingBreakdown={ratingBreakdown} tags={tags} /></div>
       <div className="mt-5">
         <a href={`/ppa/${ppa.id}/review`} className="inline-flex min-h-11 items-center justify-center rounded-[10px] bg-primary px-4 font-bold text-white hover:bg-[#084B30]">Write a review</a>
       </div>
       <div className="mt-8">
         <PpaDetailTabs
           ppaId={parsed.data}
-          reviews={reviews.map((review) => ({ id: review.id, author: review.display_name, createdAt: displayDate(review.created_at), rating: review.rating, body: review.body, tags: review.tags }))}
-          questions={questions.map((question) => ({ id: question.id, author: question.display_name, createdAt: displayDate(question.created_at), body: question.body, answers: (answersByQuestion.get(question.id) ?? []).map((answer) => ({ body: answer.body, author: answer.batch ? `Anonymous · ${answer.batch}` : "Anonymous corps member", createdAt: displayDate(answer.created_at), isPublic: true })) }))}
+          reviews={reviews.map((review) => ({ id: review.id, author: review.display_name, createdAt: displayDate(review.created_at), rating: review.rating, body: review.body, tags: review.tags, edited: Boolean(review.edited_at) }))}
+          questions={questions.map((question) => ({ id: question.id, author: question.display_name, createdAt: displayDate(question.created_at), body: question.body, edited: Boolean(question.edited_at), answers: (answersByQuestion.get(question.id) ?? []).map((answer) => ({ id: answer.id, body: answer.body, author: answer.batch ? `Anonymous · ${answer.batch}` : "Anonymous corps member", createdAt: displayDate(answer.created_at), isPublic: true, edited: Boolean(answer.edited_at) })) }))}
           issues={issues.map((issue) => ({
             id: issue.id,
             author: issue.display_name,
@@ -64,6 +70,7 @@ export default async function PpaPage({ params, searchParams }: { params: Promis
             rating: issue.rating,
             meTooCount: issue.me_too_count,
             status: issue.issue_status,
+            edited: Boolean(issue.edited_at),
           }))}
         />
       </div>

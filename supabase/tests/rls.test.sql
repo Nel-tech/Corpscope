@@ -1,6 +1,6 @@
 begin;
 
-select extensions.plan(45);
+select extensions.plan(56);
 
 insert into public.ppas (id, name, normalized_name, state, lga, category, status) values
   ('00000000-0000-0000-0000-000000000001', 'Visible PPA', 'visible ppa', 'Test State', 'Visible LGA', 'school', 'visible'),
@@ -27,11 +27,36 @@ insert into public.issues (id, ppa_id, body, status, ip_hash, delete_token_hash,
   ('40000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 'Hidden issue', 'hidden', 'test-issue-ip-2', 'test-issue-token-2', 'Hidden Issue Two'),
   ('40000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 'Issue under hidden PPA', 'visible', 'test-issue-ip-3', 'test-issue-token-3', 'Hidden Parent Issue');
 
+select extensions.ok(
+  (select not attnotnull from pg_attribute where attrelid = 'public.ppas'::regclass and attname = 'lga')
+    and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'ppas' and column_name = 'town_area' and is_nullable = 'YES')
+    and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'reviews' and column_name = 'edited_at' and is_nullable = 'YES')
+    and (select count(*) = 5 from information_schema.columns where table_schema = 'public' and table_name in ('ppas', 'reviews', 'issues', 'questions', 'answers') and column_name = 'user_id' and is_nullable = 'YES')
+    and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'issues' and column_name = 'edited_at' and is_nullable = 'YES')
+    and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'questions' and column_name = 'edited_at' and is_nullable = 'YES')
+    and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'answers' and column_name = 'edited_at' and is_nullable = 'YES'),
+  'location, edit timestamp and nullable user ID columns are present'
+);
+select extensions.is(
+  public.edit_public_item('review', '10000000-0000-0000-0000-000000000001', 'wrong-token', '{"body":"This update must not be accepted by the database."}'::jsonb),
+  false,
+  'edit RPC rejects a non-matching token hash'
+);
+select extensions.is(
+  public.edit_public_item('review', '10000000-0000-0000-0000-000000000001', 'test-review-token-1', '{"body":"Updated text with a matching private token for this review."}'::jsonb),
+  true,
+  'edit RPC accepts the matching token hash'
+);
+select extensions.ok(
+  (select edited_at is not null from public.reviews where id = '10000000-0000-0000-0000-000000000001'),
+  'authorized edit sets edited_at'
+);
+
 set local role anon;
 
 select extensions.ok(
   (
-    select count(*) = 7
+    select count(*) = 8
     from pg_class
     where oid in (
       'public.ppas'::regclass,
@@ -40,7 +65,8 @@ select extensions.ok(
       'public.answers'::regclass,
       'public.reports'::regclass,
       'public.issues'::regclass,
-      'public.issue_me_toos'::regclass
+      'public.issue_me_toos'::regclass,
+      'public.public_submission_events'::regclass
     )
       and relrowsecurity
   ),
@@ -135,6 +161,28 @@ select extensions.is(
   ),
   0::bigint,
   'issue me-toos have no anon policies'
+);
+select extensions.ok(
+  not has_table_privilege('anon', 'public.public_submission_events', 'SELECT')
+    and not has_any_column_privilege('anon', 'public.public_submission_events', 'SELECT')
+    and not has_table_privilege('anon', 'public.public_submission_events', 'INSERT')
+    and not has_any_column_privilege('anon', 'public.public_submission_events', 'INSERT')
+    and not has_table_privilege('anon', 'public.public_submission_events', 'UPDATE')
+    and not has_any_column_privilege('anon', 'public.public_submission_events', 'UPDATE')
+    and not has_table_privilege('anon', 'public.public_submission_events', 'DELETE'),
+  'anon cannot access submission rate-limit events'
+);
+select extensions.ok(not has_function_privilege('anon', 'public.claim_public_submission(text,text)', 'EXECUTE'), 'anon cannot claim submission slots');
+select extensions.ok(not has_function_privilege('anon', 'public.release_public_submission(uuid)', 'EXECUTE'), 'anon cannot release submission slots');
+select extensions.ok(not has_function_privilege('anon', 'public.record_public_report(text,uuid,text)', 'EXECUTE'), 'anon cannot call report RPC');
+select extensions.ok(not has_function_privilege('anon', 'public.delete_public_item(text,uuid,text)', 'EXECUTE'), 'anon cannot call delete RPC');
+select extensions.ok(not has_function_privilege('anon', 'public.edit_public_item(text,uuid,text,jsonb)', 'EXECUTE'), 'anon cannot call edit RPC');
+select extensions.ok(
+  has_column_privilege('anon', 'public.reviews', 'edited_at', 'SELECT')
+    and has_column_privilege('anon', 'public.issues', 'edited_at', 'SELECT')
+    and has_column_privilege('anon', 'public.questions', 'edited_at', 'SELECT')
+    and has_column_privilege('anon', 'public.answers', 'edited_at', 'SELECT'),
+  'anon can read edit timestamps for the edited label'
 );
 
 select extensions.ok(

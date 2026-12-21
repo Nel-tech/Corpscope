@@ -6,6 +6,7 @@ import { EmptyState } from "./empty-state";
 import { PublicAnswer } from "./public-answer";
 import { Rating } from "./rating";
 import { AnswerQuestionModal, AskQuestionModal } from "@/components/forms/qna-actions";
+import { OwnerMenu, ReportButton } from "@/components/forms/item-actions";
 
 export type PpaReview = {
   id: string;
@@ -15,6 +16,7 @@ export type PpaReview = {
   title?: string;
   body: string;
   tags?: readonly string[];
+  edited?: boolean;
 };
 
 export type PpaQuestion = {
@@ -22,11 +24,14 @@ export type PpaQuestion = {
   author: string;
   createdAt?: string;
   body: string;
+  edited?: boolean;
   answers?: readonly {
+    id: string;
     body: string;
     author?: string;
     createdAt?: string;
     isPublic: boolean;
+    edited?: boolean;
   }[];
 };
 
@@ -39,6 +44,7 @@ export type PpaIssue = {
   rating: number | null;
   meTooCount: number;
   status: "ongoing" | "resolved";
+  edited?: boolean;
 };
 
 type DetailTab = "reviews" | "questions" | "issues";
@@ -152,6 +158,7 @@ export function PpaDetailTabs({ ppaId, reviews, questions, issues, initialTab = 
                         <Rating value={review.rating} />
                       </div>
                       <p className="mt-4 whitespace-pre-wrap text-ink">{review.body}</p>
+                      {review.edited ? <p className="mt-2 text-xs font-bold uppercase tracking-wide text-muted">Edited</p> : null}
                       {review.tags && review.tags.length > 0 ? (
                         <ul aria-label="Review tags" className="mt-4 flex flex-wrap gap-2">
                           {review.tags.map((tag) => (
@@ -164,6 +171,10 @@ export function PpaDetailTabs({ ppaId, reviews, questions, issues, initialTab = 
                           ))}
                         </ul>
                       ) : null}
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                        <ReportButton targetType="review" targetId={review.id} />
+                        <OwnerMenu targetType="review" targetId={review.id} body={review.body} edited={review.edited ?? false} />
+                      </div>
                     </article>
                   </Card>
                 </li>
@@ -183,6 +194,7 @@ export function PpaDetailTabs({ ppaId, reviews, questions, issues, initialTab = 
                   <article>
                     <h3 className="text-base font-bold">Question</h3>
                     <p className="mt-2 whitespace-pre-wrap text-ink">{question.body}</p>
+                    {question.edited ? <p className="mt-2 text-xs font-bold uppercase tracking-wide text-muted">Edited</p> : null}
                     <p className="mt-3 text-sm text-muted">
                       Asked by {question.author}
                       {question.createdAt ? (
@@ -193,12 +205,18 @@ export function PpaDetailTabs({ ppaId, reviews, questions, issues, initialTab = 
                       ) : null}
                     </p>
                     <div className="mt-4"><AnswerQuestionModal questionId={question.id} /></div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <ReportButton targetType="question" targetId={question.id} />
+                      <OwnerMenu targetType="question" targetId={question.id} body={question.body} edited={question.edited ?? false} />
+                    </div>
                     {question.answers?.filter((answer) => answer.isPublic).map((answer, index) => (
                       <PublicAnswer
-                        key={`${question.id}-answer-${index}`}
+                        key={answer.id}
+                        id={answer.id}
                         body={answer.body}
                         author={answer.author}
                         createdAt={answer.createdAt}
+                        edited={answer.edited}
                       />
                     ))}
                   </article>
@@ -254,6 +272,10 @@ export function PpaDetailTabs({ ppaId, reviews, questions, issues, initialTab = 
                         <p className="mt-4 inline-flex min-h-9 items-center rounded-full border border-border bg-canvas px-3 text-sm text-ink">
                           {issue.category.replace(/_/g, " ")}
                         </p>
+                          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                            <ReportButton targetType="issue" targetId={issue.id} />
+                            <OwnerMenu targetType="issue" targetId={issue.id} body={issue.body} edited={issue.edited ?? false} issueStatus={issue.status} />
+                          </div>
                       </article>
                     </Card>
                   </li>
