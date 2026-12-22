@@ -5,8 +5,9 @@ import { createServiceSupabase } from "@/lib/server/supabase";
 import { releaseSubmissionSlot } from "@/lib/server/submission-limit";
 
 const reportSchema = z.object({
-  targetType: z.enum(["review", "issue", "question", "answer"]),
+  targetType: z.enum(["review", "issue", "question", "answer", "ppa"]),
   targetId: z.string().uuid(),
+  reason: z.enum(["spam", "personal_information", "abuse", "false_information", "other"]),
   turnstileToken: z.string().min(1),
   website: z.string().max(0).optional().default(""),
 }).strict();
@@ -28,6 +29,7 @@ export async function POST(request: Request) {
       target_type: parsed.data.targetType,
       target_id: parsed.data.targetId,
       visitor_hash: guard.visitorHash,
+      report_reason: parsed.data.reason,
     });
     if (error) throw error;
 

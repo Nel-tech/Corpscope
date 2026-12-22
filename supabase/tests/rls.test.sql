@@ -1,6 +1,6 @@
 begin;
 
-select extensions.plan(56);
+select extensions.plan(63);
 
 insert into public.ppas (id, name, normalized_name, state, lga, category, status) values
   ('00000000-0000-0000-0000-000000000001', 'Visible PPA', 'visible ppa', 'Test State', 'Visible LGA', 'school', 'visible'),
@@ -56,7 +56,7 @@ set local role anon;
 
 select extensions.ok(
   (
-    select count(*) = 8
+    select count(*) = 10
     from pg_class
     where oid in (
       'public.ppas'::regclass,
@@ -66,7 +66,9 @@ select extensions.ok(
       'public.reports'::regclass,
       'public.issues'::regclass,
       'public.issue_me_toos'::regclass,
-      'public.public_submission_events'::regclass
+      'public.public_submission_events'::regclass,
+      'public.admin_actions'::regclass,
+      'public.admin_login_attempts'::regclass
     )
       and relrowsecurity
   ),
@@ -81,6 +83,51 @@ select extensions.is(
   ),
   0::bigint,
   'reports have no anon policies'
+);
+select extensions.is(
+  (
+    select count(*)
+    from pg_policy
+    where polrelid = 'public.admin_actions'::regclass
+      and (select oid from pg_roles where rolname = 'anon') = any(polroles)
+  ),
+  0::bigint,
+  'admin_actions has no anon policies'
+);
+select extensions.ok(
+  not has_table_privilege('anon', 'public.admin_actions', 'SELECT')
+    and not has_table_privilege('anon', 'public.admin_actions', 'INSERT')
+    and not has_table_privilege('anon', 'public.admin_actions', 'UPDATE')
+    and not has_table_privilege('anon', 'public.admin_actions', 'DELETE'),
+  'anon cannot access admin_actions'
+);
+select extensions.ok(
+  not has_table_privilege('anon', 'public.admin_login_attempts', 'SELECT')
+    and not has_table_privilege('anon', 'public.admin_login_attempts', 'INSERT')
+    and not has_table_privilege('anon', 'public.admin_login_attempts', 'UPDATE')
+    and not has_table_privilege('anon', 'public.admin_login_attempts', 'DELETE'),
+  'anon cannot access admin login attempts'
+);
+select extensions.is(
+  (
+    select count(*)
+    from pg_policy
+    where polrelid = 'public.admin_login_attempts'::regclass
+      and (select oid from pg_roles where rolname = 'anon') = any(polroles)
+  ),
+  0::bigint,
+  'admin_login_attempts has no anon policies'
+);
+select extensions.ok(not has_function_privilege('anon', 'public.claim_admin_login_attempt(text)', 'EXECUTE'), 'anon cannot claim admin login attempts');
+select extensions.ok(not has_function_privilege('anon', 'public.record_public_report(text,uuid,text,text)', 'EXECUTE'), 'anon cannot call report RPC with a reason');
+select extensions.ok(
+  not has_function_privilege('anon', 'public.claim_admin_login_attempt(text)', 'EXECUTE')
+    and not has_function_privilege('anon', 'public.moderate_public_item(text,text,uuid)', 'EXECUTE')
+    and not has_function_privilege('anon', 'public.record_public_report(text,uuid,text,text)', 'EXECUTE')
+    and has_function_privilege('service_role', 'public.claim_admin_login_attempt(text)', 'EXECUTE')
+    and has_function_privilege('service_role', 'public.moderate_public_item(text,text,uuid)', 'EXECUTE')
+    and has_function_privilege('service_role', 'public.record_public_report(text,uuid,text,text)', 'EXECUTE'),
+  'new admin and report functions are executable only by service_role'
 );
 
 select extensions.ok(

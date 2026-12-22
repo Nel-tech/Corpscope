@@ -83,6 +83,7 @@ export function FeedCard({
   const [challengeAction, setChallengeAction] = useState<"me-too" | "report" | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [website, setWebsite] = useState("");
+  const [reportReason, setReportReason] = useState<"spam" | "personal_information" | "abuse" | "false_information" | "other">("other");
 
   useEffect(() => {
     const updateTime = () => setRelativeTime(formatRelativeTime(createdAt));
@@ -117,7 +118,7 @@ export function FeedCard({
         headers: { "content-type": "application/json" },
         body: JSON.stringify(action === "me-too"
           ? { targetId: postId, targetType: type, turnstileToken, website }
-          : { targetType: type, targetId: postId, turnstileToken, website }),
+          : { targetType: type, targetId: postId, reason: reportReason, turnstileToken, website }),
       });
       const payload = await response.json().catch(() => ({}));
       if (response.status === 409) {
@@ -211,6 +212,18 @@ export function FeedCard({
 
       {challengeAction ? (
         <form onSubmit={(event) => { event.preventDefault(); void submitAction(challengeAction); }} className="mt-4 space-y-3 rounded-[10px] border border-border bg-canvas p-3">
+          {challengeAction === "report" ? (
+            <div>
+              <label htmlFor={`feed-report-reason-${postId}`} className="mb-1 block text-sm font-bold">Reason</label>
+              <select id={`feed-report-reason-${postId}`} value={reportReason} onChange={(event) => setReportReason(event.target.value as typeof reportReason)} className="min-h-11 w-full rounded-[10px] border border-border bg-surface px-3">
+                <option value="spam">Spam</option>
+                <option value="personal_information">Personal information</option>
+                <option value="abuse">Abuse or harassment</option>
+                <option value="false_information">False information</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+          ) : null}
           <div className="hidden" aria-hidden="true"><label htmlFor={`feed-website-${postId}`}>Website</label><input id={`feed-website-${postId}`} tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} /></div>
           <TurnstileWidget onToken={setTurnstileToken} />
           <button type="submit" disabled={Boolean(busyAction) || !turnstileToken} className="min-h-11 rounded-[10px] bg-primary px-4 font-bold text-white disabled:opacity-60">

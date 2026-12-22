@@ -13,6 +13,7 @@ const fixtures = {
   reports: [],
   issue_me_toos: [],
   public_submission_events: [],
+  admin_actions: [],
 };
 const checkId = randomUUID();
 const visiblePpaId = randomUUID();
@@ -189,6 +190,16 @@ async function createFixtures(admin) {
   const { data: eventRow, error: createEventError } = await admin.from("public_submission_events").insert(event).select("id").single();
   eventError = createEventError;
   if (!eventError) fixtures.public_submission_events.push(eventRow.id);
+  const adminAction = {
+    id: randomUUID(),
+    action: "hide",
+    target_type: "review",
+    target_id: visibleReviewId,
+  };
+  const { data: adminActionRow, error: adminActionError } = await admin.from("admin_actions")
+    .insert(adminAction).select("id").single();
+  if (adminActionError) throw adminActionError;
+  fixtures.admin_actions.push(adminActionRow.id);
 
   return {
     visible: {
@@ -208,6 +219,7 @@ async function createFixtures(admin) {
       reports: { id: reportId, update: { ip_hash: `${checkId}-changed-report-ip` }, original: `${checkId}-report-ip` },
       issue_me_toos: { id: visibleIssueId, update: { ip_hash: `${checkId}-changed-reaction-ip` }, original: reaction.ip_hash },
       public_submission_events: { id: event.id, update: { submission_type: "edit" }, original: "share" },
+      admin_actions: { id: adminActionRow.id, update: { action: "restore" }, original: "hide" },
     },
     insertPayloads: {
       ppas: ppa(randomUUID(), "visible", "anon-insert"),
@@ -238,6 +250,7 @@ async function createFixtures(admin) {
       reports: { id: randomUUID(), target_type: "review", target_id: visibleReviewId, ip_hash: `${checkId}-insert-report-ip` },
       issue_me_toos: { issue_id: visibleIssueId, ip_hash: `${checkId}-insert-reaction-ip` },
       public_submission_events: { id: randomUUID(), ip_hash: `${checkId}-insert-event-ip`, submission_type: "share" },
+      admin_actions: { id: randomUUID(), action: "hide", target_type: "review", target_id: visibleReviewId },
     },
     eventTableAvailable: !eventError,
     eventTableError: eventError,
@@ -303,7 +316,7 @@ async function main() {
     return;
   }
 
-  for (const table of ["ppas", "reviews", "questions", "answers", "issues", "reports"]) {
+  for (const table of ["ppas", "reviews", "questions", "answers", "issues", "reports", "admin_actions"]) {
     fixtures[table].push(fixtureData.insertPayloads[table].id);
   }
   fixtures.issue_me_toos.push({
@@ -353,9 +366,11 @@ async function main() {
     return data?.length === 0;
   });
 
-  for (const table of ["reports", "issue_me_toos"]) {
+  for (const table of ["reports", "issue_me_toos", "admin_actions"]) {
     await runCheck(`anon cannot read ${table}`, async () => {
-      const { data, error } = await anon.from(table).select("*").limit(1);
+      let query = anon.from(table).select("*").limit(1);
+      if (table === "admin_actions") query = query.eq("id", fixtureData.insertPayloads.admin_actions.id);
+      const { data, error } = await query;
       if (error) {
         if (isPermissionDenied(error)) return true;
         throwQueryError(error);
@@ -376,7 +391,7 @@ async function main() {
     });
   }
 
-  const writeTables = ["ppas", "reviews", "questions", "answers", "issues", "reports", "issue_me_toos"];
+  const writeTables = ["ppas", "reviews", "questions", "answers", "issues", "reports", "issue_me_toos", "admin_actions"];
   if (fixtureData.eventTableAvailable) writeTables.push("public_submission_events");
   for (const table of writeTables) {
     await runCheck(`anon cannot insert into ${table}`, async () => {
@@ -409,7 +424,7 @@ async function main() {
         throwQueryError(error);
       }
       if (data?.length) return false;
-      const column = table === "ppas" ? "name" : table === "issues" ? "body" : table === "reviews" || table === "questions" || table === "answers" ? "body" : table === "reports" ? "ip_hash" : table === "issue_me_toos" ? "ip_hash" : "submission_type";
+      const column = table === "ppas" ? "name" : table === "issues" ? "body" : table === "reviews" || table === "questions" || table === "answers" ? "body" : table === "reports" ? "ip_hash" : table === "issue_me_toos" ? "ip_hash" : table === "admin_actions" ? "action" : "submission_type";
       let verifyUpdate = admin.from(table).select(column);
       verifyUpdate = table === "issue_me_toos"
         ? verifyUpdate.eq("issue_id", target.id).eq("ip_hash", target.original)
@@ -448,6 +463,9 @@ async function main() {
     ["record_public_report", { target_type: "review", target_id: randomUUID(), visitor_hash: `${checkId}-anon-report` }],
     ["delete_public_item", { target_type: "review", target_id: randomUUID(), token_hash: `${checkId}-invalid-token` }],
     ["edit_public_item", { target_type: "review", target_id: randomUUID(), token_hash: `${checkId}-invalid-token`, changes: { body: "No edit should be allowed." } }],
+    ["claim_admin_login_attempt", { visitor_hash: `${checkId}-anon-admin-login` }],
+    ["moderate_public_item", { action_type: "hide", target_type: "review", target_id: randomUUID() }],
+    ["record_public_report", { target_type: "review", target_id: randomUUID(), visitor_hash: `${checkId}-anon-report`, report_reason: "probe" }],
   ];
   for (const [functionName, args] of rpcChecks) {
     await runCheck(`anon cannot call ${functionName}`, async () => {

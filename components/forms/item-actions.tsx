@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { TurnstileWidget } from "@/components/forms/turnstile";
 
-export type ReportTargetType = "review" | "issue" | "question" | "answer";
+export type ReportTargetType = "review" | "issue" | "question" | "answer" | "ppa";
 
 type ItemActionProps = {
   targetType: ReportTargetType;
@@ -29,6 +29,7 @@ export function ReportButton({ targetType, targetId }: ItemActionProps) {
   const [open, setOpen] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [website, setWebsite] = useState("");
+  const [reason, setReason] = useState<"spam" | "personal_information" | "abuse" | "false_information" | "other">("other");
 
   useEffect(() => {
     setReported(readStorage(key).value === "1");
@@ -43,7 +44,7 @@ export function ReportButton({ targetType, targetId }: ItemActionProps) {
       const response = await fetch("/api/reports", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ targetType, targetId, turnstileToken, website }),
+        body: JSON.stringify({ targetType, targetId, reason, turnstileToken, website }),
       });
       const payload = await response.json().catch(() => ({}));
       if (response.status === 409) {
@@ -91,6 +92,14 @@ export function ReportButton({ targetType, targetId }: ItemActionProps) {
       {open && !reported ? (
         <form onSubmit={(event) => { event.preventDefault(); void report(); }} className="mt-2 space-y-3 rounded-[10px] border border-border bg-canvas p-3">
           <p className="text-sm text-muted">Verify before sending this report.</p>
+          <label htmlFor={`report-reason-${targetId}`} className="block text-sm font-bold">Reason</label>
+          <select id={`report-reason-${targetId}`} value={reason} onChange={(event) => setReason(event.target.value as typeof reason)} className="min-h-11 w-full rounded-[10px] border border-border bg-surface px-3">
+            <option value="spam">Spam</option>
+            <option value="personal_information">Personal information</option>
+            <option value="abuse">Abuse or harassment</option>
+            <option value="false_information">False information</option>
+            <option value="other">Other</option>
+          </select>
           <div className="hidden" aria-hidden="true"><label htmlFor={`report-website-${targetId}`}>Website</label><input id={`report-website-${targetId}`} tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} /></div>
           <TurnstileWidget onToken={setTurnstileToken} />
           <button type="submit" disabled={busy || !turnstileToken} className="min-h-11 rounded-[10px] bg-primary px-4 font-bold text-white disabled:opacity-60">{busy ? "Reporting…" : "Send report"}</button>
