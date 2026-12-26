@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { ErrorState } from "@/components/ui/error-state";
 import { PpaDetailOverview } from "@/components/ui/ppa-detail-overview";
@@ -14,7 +15,7 @@ export default async function PpaPage({ params, searchParams }: { params: Promis
   const parsed = ppaIdSchema.safeParse((await params).id);
   if (!parsed.success) notFound();
   const result = await getVisiblePpaDetail(parsed.data);
-  if (!result.ok) return <div className="container-shell py-12"><ErrorState title="PPA details are unavailable" description={result.error} /></div>;
+  if (!result.ok) return <div className="container-shell py-12"><ErrorState title="PPA details are unavailable" description={result.error} action={<Link href={`/ppa/${parsed.data}`} className="inline-flex min-h-11 items-center rounded-[10px] border border-border px-4 font-bold text-primary hover:bg-[#EEF5F1]">Try again</Link>} /></div>;
   if (!result.data) notFound();
 
   const { ppa, reviews, questions, answers, issues } = result.data;

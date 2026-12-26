@@ -5,7 +5,7 @@ export function SiteHeader() {
   return (
     <header className="border-b border-border bg-surface">
       <div className="container-shell flex min-h-[72px] items-center justify-between gap-4">
-        <Link href="/" className="flex flex-col py-2 text-ink" aria-label="Corpscope home">
+        <Link href="/" className="flex flex-col py-2 text-ink">
           <span className="font-heading text-xl font-bold leading-tight">Corpscope</span>
           <span className="text-xs leading-tight text-muted">See the PPA before you resume.</span>
         </Link>

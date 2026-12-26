@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { ErrorState } from "@/components/ui/error-state";
 import { ReviewForm } from "@/components/forms/review-form";
@@ -9,7 +10,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const parsed = ppaIdSchema.safeParse((await params).id);
   if (!parsed.success) notFound();
   const result = await getVisiblePpaDetail(parsed.data);
-  if (!result.ok) return <div className="container-shell py-12"><ErrorState title="Review form unavailable" description={result.error} /></div>;
+  if (!result.ok) return <div className="container-shell py-12"><ErrorState title="Review form unavailable" description={result.error} action={<Link href={`/ppa/${parsed.data}`} className="inline-flex min-h-11 items-center rounded-[10px] border border-border px-4 font-bold text-primary hover:bg-[#EEF5F1]">Return to this PPA</Link>} /></div>;
   if (!result.data) notFound();
 
   return (

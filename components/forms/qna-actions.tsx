@@ -1,18 +1,54 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import { InlineError } from "@/components/ui/inline-error";
 import { Button } from "@/components/ui/button";
 import { TurnstileWidget } from "./turnstile";
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeRef.current?.focus();
+    return () => opener?.focus();
+  }, []);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+    if (event.key !== "Tab" || !dialogRef.current) return;
+    const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )].filter((element) => element.offsetParent !== null);
+    if (focusable.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-ink/40 p-0 sm:items-center sm:justify-center sm:p-6" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section role="dialog" aria-modal="true" aria-label={title} className="max-h-[90vh] w-full overflow-y-auto rounded-t-[12px] border border-border bg-surface p-5 shadow-none sm:max-w-lg sm:rounded-card sm:p-6">
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={handleKeyDown} className="max-h-[90vh] w-full overflow-y-auto rounded-t-[12px] border border-border bg-surface p-5 shadow-none sm:max-w-lg sm:rounded-card sm:p-6">
         <div className="flex items-center justify-between gap-4">
-          <h2 className="text-xl font-bold">{title}</h2>
-          <button type="button" onClick={onClose} className="min-h-11 min-w-11 rounded-[10px] text-2xl text-muted" aria-label="Close">×</button>
+          <h2 id={titleId} className="text-xl font-bold">{title}</h2>
+          <button ref={closeRef} type="button" onClick={onClose} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] text-muted hover:bg-canvas" aria-label="Close dialog"><X aria-hidden="true" size={20} /></button>
         </div>
         {children}
       </section>

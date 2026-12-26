@@ -2,12 +2,23 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { InlineError } from "@/components/ui/inline-error";
 import { nigerianLocations } from "@/lib/locations";
 import { TurnstileWidget } from "./turnstile";
 
 const categories = ["school", "bank", "hospital", "government", "ngo", "other"] as const;
+const ppaMatchesSchema = z.object({
+  matches: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    state: z.string(),
+    lga: z.string().nullable(),
+    similarity: z.number(),
+  })),
+});
+const addedPpaSchema = z.object({ ppa: z.object({ id: z.string().uuid() }) });
 
 export function AddPpaForm() {
   const router = useRouter();
@@ -21,37 +32,70 @@ export function AddPpaForm() {
   const [turnstileToken, setTurnstileToken] = useState("");
   const [error, setError] = useState("");
   const [matches, setMatches] = useState<Array<{ id: string; name: string; state: string; lga: string | null; similarity: number }>>([]);
+  const [matchesError, setMatchesError] = useState("");
+  const [checkingMatches, setCheckingMatches] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function checkMatches(value = name) {
-    if (value.trim().length < 3) return;
-    const response = await fetch(`/api/ppas?q=${encodeURIComponent(value.trim())}`);
-    const payload = await response.json();
-    setMatches(response.ok ? payload.matches ?? [] : []);
+    const query = value.trim();
+    setMatchesError("");
+    if (query.length < 3) {
+      setMatches([]);
+      return;
+    }
+    setCheckingMatches(true);
+    try {
+      const response = await fetch(`/api/ppas?q=${encodeURIComponent(query)}`);
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) throw new Error("Could not check for a similar PPA.");
+      const parsed = ppaMatchesSchema.safeParse(payload);
+      if (!parsed.success) throw new Error("Could not read similar PPA results.");
+      setMatches(parsed.data.matches);
+    } catch {
+      setMatches([]);
+      setMatchesError("Could not check for a similar PPA. You can still continue.");
+    } finally {
+      setCheckingMatches(false);
+    }
   }
-
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     if (!turnstileToken) return setError("Complete the submission check first.");
     setBusy(true);
-    const response = await fetch("/api/ppas", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, state, lga, townArea, category, turnstileToken, website }),
-    });
-    const payload = await response.json();
-    setBusy(false);
-    if (!response.ok) return setError(payload.error ?? "Could not add the PPA.");
-    router.push(`/ppa/${payload.ppa.id}`);
+    try {
+      const response = await fetch("/api/ppas", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name, state, lga, townArea, category, turnstileToken, website }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = z.object({ error: z.string() }).safeParse(payload);
+        return setError(message.success ? message.data.error : "Could not add the PPA.");
+      }
+      const result = addedPpaSchema.safeParse(payload);
+      if (!result.success) return setError("The PPA was saved, but we could not open its page. Search for it from the home page.");
+      router.push(`/ppa/${result.data.ppa.id}`);
+    } catch {
+      setError("Could not add the PPA. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div>
+        <h1 className="text-3xl font-bold">Add a missing PPA</h1>
+        <p className="mt-2 text-muted">Check for a similar listing first, then share the organisation and location.</p>
+      </div>
+      <div>
         <label htmlFor="ppa-name" className="mb-2 block font-bold">PPA name</label>
         <input id="ppa-name" value={name} onChange={(event) => setName(event.target.value)} onBlur={() => checkMatches()} className="min-h-12 w-full rounded-[10px] border border-border bg-surface px-4" placeholder="Full name of the organisation or office" required minLength={3} maxLength={160} />
+        {checkingMatches ? <p className="mt-2 text-sm text-muted" role="status">Checking for similar PPAs…</p> : null}
+        {matchesError ? <p className="mt-2 text-sm text-muted" role="status">{matchesError}</p> : null}
         {matches.length > 0 ? (
           <div className="mt-3 rounded-[10px] border border-accent bg-[#FFF8E6] p-4" aria-live="polite">
             <p className="font-bold">Did you mean?</p>

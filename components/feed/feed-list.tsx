@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { z } from "zod";
 import { FeedCard } from "@/components/feed/feed-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import Link from "next/link";
 
 const feedEntrySchema = z.object({
   post_id: z.string().uuid(),
@@ -74,7 +76,18 @@ export function FeedList({ initialEntries, initialCursor, state, sort }: FeedLis
   return (
     <>
       {entries.length === 0 ? (
-        <p className="mt-5 text-muted">No experiences match these filters. Try another state or show the latest posts from all states.</p>
+        <div className="mt-5">
+          <EmptyState
+            title="No experiences match these filters"
+            description="Clear the filters to see the latest posts, or share what happened at your PPA."
+            action={
+              <div className="flex flex-wrap justify-center gap-3">
+                <Link href="/" className="inline-flex min-h-11 items-center rounded-[10px] border border-border px-4 font-bold text-primary hover:bg-[#EEF5F1]">Show all states</Link>
+                <Link href="/states" className="inline-flex min-h-11 items-center rounded-[10px] bg-primary px-4 font-bold text-white hover:bg-[#084B30]">Browse PPAs</Link>
+              </div>
+            }
+          />
+        </div>
       ) : (
         <ul className="mt-5 space-y-4">
           {entries.map((entry) => (
@@ -100,7 +113,10 @@ export function FeedList({ initialEntries, initialCursor, state, sort }: FeedLis
         </ul>
       )}
 
-      {error ? <p className="mt-4 text-sm font-bold text-danger" role="alert">{error}</p> : null}
+      {error ? <div className="mt-4 flex flex-wrap items-center gap-3" role="alert">
+        <p className="text-sm font-bold text-danger">{error}</p>
+        {cursor ? <button type="button" onClick={loadMore} disabled={loading} className="min-h-11 rounded-[10px] border border-border px-4 text-sm font-bold text-primary disabled:opacity-60">Try again</button> : null}
+      </div> : null}
       {cursor ? (
         <div className="mt-6 text-center">
           <button
@@ -109,7 +125,7 @@ export function FeedList({ initialEntries, initialCursor, state, sort }: FeedLis
             disabled={loading}
             className="inline-flex min-h-12 items-center justify-center rounded-[10px] border border-primary px-5 font-bold text-primary hover:bg-[#EEF5F1] disabled:cursor-wait disabled:opacity-60"
           >
-            {loading ? "Loading…" : "Load more"}
+            {loading ? <span role="status">Loading more experiences…</span> : "Load more"}
           </button>
         </div>
       ) : null}

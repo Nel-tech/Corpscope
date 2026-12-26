@@ -78,9 +78,17 @@ export default async function HomePage({
           {!parsedSearch.success ? (
             <ErrorState title="Check your search" description="Enter one search phrase, up to 100 characters long." />
           ) : !ppaResult?.ok ? (
-            <ErrorState title="Search is unavailable" description={ppaResult?.error ?? "We could not load search results."} />
+            <ErrorState
+              title="Search is unavailable"
+              description={ppaResult?.error ?? "We could not load search results."}
+              action={<Link href={`/?q=${encodeURIComponent(query)}`} className="inline-flex min-h-11 items-center rounded-[10px] border border-border px-4 font-bold text-primary hover:bg-[#EEF5F1]">Try search again</Link>}
+            />
           ) : !summaryResult?.ok ? (
-            <ErrorState title="Search is unavailable" description={summaryResult?.error ?? "We could not load search results."} />
+            <ErrorState
+              title="Search is unavailable"
+              description={summaryResult?.error ?? "We could not load search results."}
+              action={<Link href={`/?q=${encodeURIComponent(query)}`} className="inline-flex min-h-11 items-center rounded-[10px] border border-border px-4 font-bold text-primary hover:bg-[#EEF5F1]">Try search again</Link>}
+            />
           ) : (
             <PpaResultsList
               title="Search results"
@@ -126,10 +134,10 @@ export default async function HomePage({
         </form>
 
         {!feedResult.ok ? (
-          <div className="mt-5"><ErrorState title="Feed is unavailable" description={feedResult.error} /></div>
+          <div className="mt-5"><ErrorState title="Feed is unavailable" description={feedResult.error} action={<Link href="/" className="inline-flex min-h-11 items-center rounded-[10px] border border-border px-4 font-bold text-primary hover:bg-[#EEF5F1]">Reload feed</Link>} /></div>
         ) : (
           <>
-            {feedResult.data.entries.length < 20 && !hasCursor ? (
+            {feedResult.data.entries.length > 0 && feedResult.data.entries.length < 20 && !hasCursor ? (
               <div className="mt-6 rounded-card border border-primary/30 bg-[#EEF5F1] p-5">
                 <p className="font-bold text-primary">Be the first to share your PPA experience</p>
                 <div className="mt-3"><QuickShare /></div>
