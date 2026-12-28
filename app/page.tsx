@@ -47,6 +47,7 @@ export default async function HomePage({
   const selectedState = filters.state ?? "";
   const selectedSort = filters.sort;
   const hasCursor = Boolean(filters.cursor);
+  const hasActiveFeedFilters = Boolean(selectedState) || selectedSort !== "newest";
   return (
     <div className="container-shell py-10 sm:py-14">
       <section className="max-w-3xl">
@@ -65,7 +66,10 @@ export default async function HomePage({
           <Link href="/ppa/add" className="inline-flex min-h-11 items-center font-bold text-primary underline-offset-4 hover:underline">
             Add a PPA that is missing
           </Link>
-          <QuickShare />
+          <Link href="/share" className="inline-flex min-h-11 items-center justify-center rounded-[10px] bg-primary px-4 font-bold text-white hover:bg-[#084B30]">
+            Share your take
+          </Link>
+          <QuickShare issueOnly />
         </div>
       </section>
 
@@ -140,7 +144,7 @@ export default async function HomePage({
             {feedResult.data.entries.length > 0 && feedResult.data.entries.length < 20 && !hasCursor ? (
               <div className="mt-6 rounded-card border border-primary/30 bg-[#EEF5F1] p-5">
                 <p className="font-bold text-primary">Be the first to share your PPA experience</p>
-                <div className="mt-3"><QuickShare /></div>
+                <div className="mt-3"><Link href="/share" className="inline-flex min-h-11 items-center rounded-[10px] bg-primary px-4 font-bold text-white hover:bg-[#084B30]">Share your experience</Link></div>
               </div>
             ) : null}
             <FeedList
@@ -148,6 +152,7 @@ export default async function HomePage({
               initialCursor={feedResult.data.nextCursor}
               state={selectedState || undefined}
               sort={selectedSort === "me-too" ? "me-too" : "all"}
+              hasActiveFilters={hasActiveFeedFilters}
             />
           </>
         )}

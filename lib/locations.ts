@@ -1,5 +1,5 @@
 import { z } from "zod";
-import locationData from "@/lib/SL/nigeria-state-and-lgas.json";
+import locationData from "@/data/ng-locations.json";
 
 const locationSchema = z.array(z.object({
   state: z.string().trim().min(1),
@@ -7,7 +7,8 @@ const locationSchema = z.array(z.object({
   lgas: z.array(z.string().trim().min(1)).min(1),
 }).strict()).min(1);
 
-export const nigerianLocations = locationSchema.parse(locationData);
+export const nigerianLocations = locationSchema.parse(locationData)
+  .sort((left, right) => left.state.localeCompare(right.state, "en"));
 
 export function findStateLocation(state: string) {
   const normalizedState = state.trim().toLocaleLowerCase("en");

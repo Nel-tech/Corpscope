@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createServiceSupabase } from "@/lib/server/supabase";
 import { normalizeText } from "@/lib/server/security";
 import { findLgaLocation, findStateLocation } from "@/lib/locations";
+import { findSimilarPpas } from "@/lib/ppa-matching";
 import { guardPublicWrite } from "@/lib/server/public-write-guard";
 import { releaseSubmissionSlot } from "@/lib/server/submission-limit";
 
@@ -17,19 +18,6 @@ const addPpaSchema = z.object({
   turnstileToken: z.string().min(1),
   website: z.string().max(0).optional().default(""),
 }).strict();
-
-function distance(a: string, b: string) {
-  const previous = Array.from({ length: b.length + 1 }, (_, index) => index);
-  for (let i = 1; i <= a.length; i++) {
-    const current = [i];
-    for (let j = 1; j <= b.length; j++) {
-      current[j] = previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1);
-      current[j] = Math.min(current[j], current[j - 1] + 1, previous[j] + 1);
-    }
-    for (let j = 0; j < b.length + 1; j++) previous[j] = current[j];
-  }
-  return previous[b.length];
-}
 
 // This route is the only API write path for PPAs. It validates input and uses the service role only on the server.
 export async function POST(request: Request) {
@@ -49,7 +37,8 @@ export async function POST(request: Request) {
     const normalizedName = normalizeText(parsed.data.name);
     let exactQuery = supabase.from("ppas").select("id,name,state,lga,town_area,category,status")
       .eq("normalized_name", normalizedName).eq("state", location.state);
-    exactQuery = location.lga === null ? exactQuery.is("lga", null) : exactQuery.eq("lga", location.lga);
+    if (location.lga !== null) exactQuery = exactQuery.eq("lga", location.lga);
+    exactQuery = exactQuery.limit(1);
     const exact = await exactQuery.maybeSingle();
     if (exact.error) throw exact.error;
     if (exact.data) return NextResponse.json({ error: "This PPA is already listed." , ppa: exact.data }, { status: 409 });
@@ -93,17 +82,22 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const query = z.string().trim().min(2).max(100).safeParse(url.searchParams.get("q") ?? "");
   if (!query.success) return NextResponse.json({ matches: [] });
+  const requestedState = url.searchParams.get("state");
+  const requestedLga = url.searchParams.get("lga");
+  const location = requestedState ? findStateLocation(requestedState) : null;
+  if (requestedState && !location) return NextResponse.json({ error: "Choose a valid Nigerian state." }, { status: 400 });
+  const canonicalLga = requestedLga && location ? findLgaLocation(location.state, requestedLga) : undefined;
+  if (requestedLga && !canonicalLga) return NextResponse.json({ error: "Choose an LGA in the selected state." }, { status: 400 });
   try {
     const supabase = createServiceSupabase();
-    const { data, error } = await supabase.from("ppas").select("id,name,state,lga,town_area,category").eq("status", "visible").limit(1000);
+    let ppaQuery = supabase.from("ppas")
+      .select("id,name,state,lga,town_area,category")
+      .eq("status", "visible");
+    if (location) ppaQuery = ppaQuery.eq("state", location.state);
+    if (canonicalLga) ppaQuery = ppaQuery.eq("lga", canonicalLga.lga);
+    const { data, error } = await ppaQuery.order("name").limit(1000);
     if (error) throw error;
-    const needle = normalizeText(query.data);
-    const matches = (data ?? []).map((ppa) => {
-      const candidate = normalizeText(ppa.name);
-      const maxLength = Math.max(needle.length, candidate.length, 1);
-      const similarity = 1 - distance(needle, candidate) / maxLength;
-      return { ...ppa, similarity };
-    }).filter((match) => match.similarity >= 0.42).sort((a, b) => b.similarity - a.similarity).slice(0, 5);
+    const matches = findSimilarPpas(query.data, data ?? []);
     return NextResponse.json({ matches });
   } catch (error) {
     console.error("PPA fuzzy lookup failed", error);

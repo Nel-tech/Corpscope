@@ -5,6 +5,7 @@ import { z } from "zod";
 import { FeedCard } from "@/components/feed/feed-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "next/link";
+import { getFeedEmptyState } from "@/lib/feed-empty-state";
 
 const feedEntrySchema = z.object({
   post_id: z.string().uuid(),
@@ -35,13 +36,15 @@ type FeedListProps = {
   initialCursor: string | null;
   state?: string;
   sort: "all" | "me-too";
+  hasActiveFilters: boolean;
 };
 
-export function FeedList({ initialEntries, initialCursor, state, sort }: FeedListProps) {
+export function FeedList({ initialEntries, initialCursor, state, sort, hasActiveFilters }: FeedListProps) {
   const [entries, setEntries] = useState(initialEntries);
   const [cursor, setCursor] = useState(initialCursor);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const emptyState = getFeedEmptyState(hasActiveFilters);
 
   async function loadMore() {
     if (!cursor || loading) return;
@@ -78,12 +81,12 @@ export function FeedList({ initialEntries, initialCursor, state, sort }: FeedLis
       {entries.length === 0 ? (
         <div className="mt-5">
           <EmptyState
-            title="No experiences match these filters"
-            description="Clear the filters to see the latest posts, or share what happened at your PPA."
+            title={emptyState.title}
+            description={emptyState.description}
             action={
               <div className="flex flex-wrap justify-center gap-3">
-                <Link href="/" className="inline-flex min-h-11 items-center rounded-[10px] border border-border px-4 font-bold text-primary hover:bg-[#EEF5F1]">Show all states</Link>
-                <Link href="/states" className="inline-flex min-h-11 items-center rounded-[10px] bg-primary px-4 font-bold text-white hover:bg-[#084B30]">Browse PPAs</Link>
+                {hasActiveFilters ? <Link href="/" className="inline-flex min-h-11 items-center rounded-[10px] border border-border px-4 font-bold text-primary hover:bg-[#EEF5F1]">Show all states</Link> : null}
+                <Link href="/share" className="inline-flex min-h-11 items-center rounded-[10px] bg-primary px-4 font-bold text-white hover:bg-[#084B30]">{emptyState.actionLabel}</Link>
               </div>
             }
           />

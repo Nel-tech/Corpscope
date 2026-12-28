@@ -466,6 +466,23 @@ async function main() {
     ["claim_admin_login_attempt", { visitor_hash: `${checkId}-anon-admin-login` }],
     ["moderate_public_item", { action_type: "hide", target_type: "review", target_id: randomUUID() }],
     ["record_public_report", { target_type: "review", target_id: randomUUID(), visitor_hash: `${checkId}-anon-report`, report_reason: "probe" }],
+    ["create_public_review_with_ppa", {
+      selected_ppa_id: randomUUID(),
+      new_ppa_name: null,
+      new_ppa_normalized_name: null,
+      new_ppa_state: null,
+      new_ppa_lga: null,
+      new_ppa_town_area: null,
+      new_ppa_category: null,
+      confirm_new_ppa: false,
+      review_rating: 5,
+      review_tags: [],
+      review_body: "Anonymous privilege probe with enough text to pass basic review validation.",
+      review_batch: null,
+      visitor_hash: `${checkId}-anon-share`,
+      token_hash: `${checkId}-anon-share-token`,
+      review_display_name: "Anonymous probe",
+    }],
   ];
   for (const [functionName, args] of rpcChecks) {
     await runCheck(`anon cannot call ${functionName}`, async () => {

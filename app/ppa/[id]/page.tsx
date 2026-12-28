@@ -1,14 +1,24 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { ErrorState } from "@/components/ui/error-state";
 import { PpaDetailOverview } from "@/components/ui/ppa-detail-overview";
 import { PpaDetailTabs } from "@/components/ui/ppa-detail-tabs";
-import { getVisiblePpaDetail } from "@/lib/supabase/public-read";
+import { getVisiblePpaDetail, getVisiblePpa } from "@/lib/supabase/public-read";
+import { createPpaMetadata } from "@/lib/metadata";
 import { ppaIdSchema, toRouteSlug } from "../../route-validation";
 
 function displayDate(value: string) {
   return new Intl.DateTimeFormat("en-NG", { dateStyle: "medium" }).format(new Date(value));
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const parsed = ppaIdSchema.safeParse((await params).id);
+  if (!parsed.success) return { title: "PPA experiences | Corpscope" };
+  const result = await getVisiblePpa(parsed.data);
+  if (!result.ok || !result.data) return { title: "PPA experiences | Corpscope" };
+  return createPpaMetadata(result.data);
 }
 
 export default async function PpaPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {

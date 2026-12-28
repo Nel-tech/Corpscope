@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
+import { createSiteMetadata } from "@/lib/metadata";
 
 const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -16,10 +17,7 @@ const instrument = Instrument_Sans({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "Corpscope | See the PPA before you resume.",
-  description: "See the PPA before you resume. Read and share honest PPA experiences from NYSC corps members.",
-};
+export const metadata: Metadata = createSiteMetadata();
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

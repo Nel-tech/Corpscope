@@ -1,6 +1,6 @@
 begin;
 
-select extensions.plan(63);
+select extensions.plan(66);
 
 insert into public.ppas (id, name, normalized_name, state, lga, category, status) values
   ('00000000-0000-0000-0000-000000000001', 'Visible PPA', 'visible ppa', 'Test State', 'Visible LGA', 'school', 'visible'),
@@ -50,6 +50,46 @@ select extensions.is(
 select extensions.ok(
   (select edited_at is not null from public.reviews where id = '10000000-0000-0000-0000-000000000001'),
   'authorized edit sets edited_at'
+);
+
+create function pg_temp.fail_review_insert() returns trigger
+language plpgsql
+as $$
+begin
+  raise exception using errcode = 'P0001', message = 'simulated review insert failure';
+end;
+$$;
+create trigger test_fail_review_insert
+before insert on public.reviews
+for each row execute function pg_temp.fail_review_insert();
+
+select extensions.throws_ok(
+  $$select * from public.create_public_review_with_ppa(
+    null::uuid,
+    'Rollback PPA Test',
+    'rollback ppa test',
+    'Lagos',
+    'Ikeja',
+    null::text,
+    'school',
+    false,
+    4::smallint,
+    array[]::text[],
+    'This review body is long enough to pass the database minimum length check.',
+    null::text,
+    'rollback-test-ip',
+    'rollback-test-token',
+    'Rollback Test'
+  )$$,
+  'P0001',
+  'simulated review insert failure',
+  'atomic share propagates a failed review insert'
+);
+drop trigger test_fail_review_insert on public.reviews;
+select extensions.is(
+  (select count(*)::integer from public.ppas where normalized_name = 'rollback ppa test'),
+  0,
+  'failed review insert leaves no orphan PPA'
 );
 
 set local role anon;
@@ -224,6 +264,7 @@ select extensions.ok(not has_function_privilege('anon', 'public.release_public_s
 select extensions.ok(not has_function_privilege('anon', 'public.record_public_report(text,uuid,text)', 'EXECUTE'), 'anon cannot call report RPC');
 select extensions.ok(not has_function_privilege('anon', 'public.delete_public_item(text,uuid,text)', 'EXECUTE'), 'anon cannot call delete RPC');
 select extensions.ok(not has_function_privilege('anon', 'public.edit_public_item(text,uuid,text,jsonb)', 'EXECUTE'), 'anon cannot call edit RPC');
+select extensions.ok(not has_function_privilege('anon', 'public.create_public_review_with_ppa(uuid,text,text,text,text,text,text,boolean,smallint,text[],text,text,text,text,text)', 'EXECUTE'), 'anon cannot call combined PPA and review RPC');
 select extensions.ok(
   has_column_privilege('anon', 'public.reviews', 'edited_at', 'SELECT')
     and has_column_privilege('anon', 'public.issues', 'edited_at', 'SELECT')

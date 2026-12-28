@@ -134,6 +134,19 @@ export async function listVisiblePpasInLocation(state: string, lga?: string): Pr
   return { ok: true, data: data as PpaRecord[] };
 }
 
+export async function getVisiblePpa(id: string): Promise<ReadResult<PpaRecord | null>> {
+  const client = getPublicClient();
+  if (!client.ok) return client;
+  const { data, error } = await client.data
+    .from("ppas")
+    .select("id,name,normalized_name,state,lga,town_area,category")
+    .eq("id", id)
+    .eq("status", "visible")
+    .maybeSingle();
+  if (error) return { ok: false, error: queryError(error) };
+  return { ok: true, data: data as PpaRecord | null };
+}
+
 export async function getVisiblePpaDetail(id: string): Promise<ReadResult<PpaDetailData | null>> {
   const client = getPublicClient();
   if (!client.ok) return client;

@@ -31,10 +31,10 @@ function sentenceCount(value: string) {
   return value.trim().split(/[.!?]+(?:\s+|$)/).filter((sentence) => sentence.trim().length > 0).length;
 }
 
-export function QuickShare() {
+export function QuickShare({ issueOnly = false }: { issueOnly?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [shareType, setShareType] = useState<ShareType>("review");
+  const [shareType, setShareType] = useState<ShareType>(issueOnly ? "issue" : "review");
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<PpaMatch[]>([]);
   const [selectedPpa, setSelectedPpa] = useState<PpaMatch | null>(null);
@@ -178,7 +178,7 @@ export function QuickShare() {
 
   return (
     <>
-      <Button type="button" onClick={() => setOpen(true)}>Share your take</Button>
+      <Button type="button" variant={issueOnly ? "secondary" : "primary"} onClick={() => setOpen(true)}>{issueOnly ? "Share an issue" : "Share your take"}</Button>
       {open ? (
         <div
           className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/60 p-4 sm:items-center"
@@ -211,7 +211,7 @@ export function QuickShare() {
             </div>
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-              <fieldset>
+              {!issueOnly ? <fieldset>
                 <legend className="mb-2 font-bold">What are you sharing?</legend>
                 <div className="flex flex-wrap gap-2">
                   {(["review", "issue"] as const).map((type) => (
@@ -226,7 +226,7 @@ export function QuickShare() {
                     </button>
                   ))}
                 </div>
-              </fieldset>
+              </fieldset> : null}
               <div className="relative">
                 <label htmlFor={searchId} className="mb-2 block font-bold">PPA</label>
                 <div className="relative">
