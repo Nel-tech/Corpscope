@@ -28,8 +28,8 @@ describe("public content filter", () => {
     expect(validatePublicText("A Person handled the work at this office.", { minLength: 20 })).toContain("flagged name");
   });
 
-  it("applies the review sentence limit only when requested", () => {
+  it("accepts more than three sentences within the character limit", () => {
     const text = "The office assigned work. Staff explained it. The team was helpful. I learned a lot.";
-    expect(validatePublicText(text, { minLength: 20, maxSentences: 3 })).toContain("3 sentences");
+    expect(validatePublicText(text, { minLength: 20, maxLength: 1200 })).toBeNull();
   });
 });

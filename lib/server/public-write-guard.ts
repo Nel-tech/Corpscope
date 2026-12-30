@@ -10,7 +10,6 @@ type GuardOptionsBase = {
   text?: string;
   minLength?: number;
   maxLength?: number;
-  maxSentences?: number;
 };
 type GuardOptions = GuardOptionsBase & ({ reserveRateLimit: false } | { reserveRateLimit?: true });
 

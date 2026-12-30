@@ -14,7 +14,7 @@ function configuredBlockedNames() {
 
 export function validatePublicText(
   body: string,
-  options: { minLength?: number; maxLength?: number; maxSentences?: number } = {},
+  options: { minLength?: number; maxLength?: number } = {},
 ) {
   const trimmed = body.trim();
   if (trimmed.length < (options.minLength ?? 20)) return `Write at least ${options.minLength ?? 20} characters.`;
@@ -29,10 +29,6 @@ export function validatePublicText(
   const flaggedNames = configuredBlockedNames();
   if (flaggedNames.some((name) => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(trimmed))) {
     return "Remove a flagged name and describe the situation without identifying anyone.";
-  }
-  const sentenceCount = trimmed.split(/[.!?]+/).filter((part) => part.trim().length > 0).length;
-  if (options.maxSentences && sentenceCount > options.maxSentences) {
-    return `Keep this to ${options.maxSentences} sentences or fewer.`;
   }
   return null;
 }

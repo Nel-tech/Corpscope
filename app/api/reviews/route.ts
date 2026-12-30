@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     if (!ppa.data || ppa.data.status !== "visible") return NextResponse.json({ error: "This PPA is not available." }, { status: 404 });
 
     const guard = await guardPublicWrite(request, parsed.data, {
-      rateLimit: "share", text: parsed.data.body, minLength: 50, maxLength: 1200, maxSentences: 3,
+      rateLimit: "share", text: parsed.data.body, minLength: 50, maxLength: 1200,
     });
     if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status });
     reservationId = guard.eventId;

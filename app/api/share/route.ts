@@ -71,7 +71,6 @@ export async function POST(request: Request) {
     text: input.body,
     minLength: 50,
     maxLength: 1200,
-    maxSentences: 3,
   });
   if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status });
 

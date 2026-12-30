@@ -27,10 +27,6 @@ type PpaMatch = {
   lga: string | null;
 };
 
-function sentenceCount(value: string) {
-  return value.trim().split(/[.!?]+(?:\s+|$)/).filter((sentence) => sentence.trim().length > 0).length;
-}
-
 export function QuickShare({ issueOnly = false }: { issueOnly?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -121,8 +117,6 @@ export function QuickShare({ issueOnly = false }: { issueOnly?: boolean }) {
     if (rating !== null && (rating < 1 || rating > 5)) return setError("Choose a rating from 1 to 5, or leave it blank.");
     if (shareType === "review" && rating === null) return setError("Choose a rating for your review.");
     if (shareType === "issue" && !issueCategory) return setError("Choose an issue category.");
-    const sentences = sentenceCount(body);
-    if (sentences < 1 || sentences > 3) return setError("Keep your update to 1–3 sentences.");
     if (!turnstileToken) return setError("Complete the submission check first.");
 
     setBusy(true);
@@ -158,7 +152,7 @@ export function QuickShare({ issueOnly = false }: { issueOnly?: boolean }) {
         router.refresh();
         return;
       }
-      setStatus(`Thanks for sharing. Your ${shareType} is saved, and its delete token is stored on this device.`);
+      setStatus(`Thanks for sharing. Your ${shareType} is live.`);
       setQuery("");
       setSelectedPpa(null);
       setRating(null);
@@ -345,7 +339,7 @@ export function QuickShare({ issueOnly = false }: { issueOnly?: boolean }) {
                   placeholder="Stick to what happened, e.g. what you were asked to do."
                   required
                 />
-                <p className="mt-2 text-sm text-muted">Use 1–3 sentences. Keep it factual and avoid identifying people. {body.length}/1,200</p>
+                <p className="mt-2 text-sm text-muted">Keep it factual and avoid identifying people. {body.length}/1,200</p>
               </div>
 
               <div className="hidden" aria-hidden="true">

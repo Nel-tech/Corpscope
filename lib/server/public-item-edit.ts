@@ -51,7 +51,6 @@ export async function patchPublicItem(request: Request, targetType: EditableType
       text,
       minLength: targetType === "review" || targetType === "issue" ? 50 : 20,
       maxLength: targetType === "review" || targetType === "issue" ? 1200 : 800,
-      maxSentences: targetType === "review" || targetType === "issue" ? 3 : undefined,
     });
     if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status });
     reservationId = guard.eventId;

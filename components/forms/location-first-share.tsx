@@ -166,7 +166,7 @@ export function LocationFirstShare({ initialPpa }: { initialPpa?: PpaOption }) {
           <div>
             <label htmlFor="share-review-body" className="mb-2 block font-bold">What happened?</label>
             <textarea id="share-review-body" value={body} onChange={(event) => setBody(event.target.value)} rows={5} required minLength={50} maxLength={1200} placeholder="Stick to what happened, e.g. what you were asked to do." className="w-full rounded-[10px] border border-border bg-surface px-4 py-3" />
-            <p className="mt-2 text-sm text-muted">50–1,200 characters. Use 1–3 sentences.</p>
+            <p className="mt-2 text-sm text-muted">50–1,200 characters. Keep it factual and useful.</p>
           </div>
           <div>
             <label htmlFor="share-review-batch" className="mb-2 block font-bold">Batch <span className="font-normal text-muted">(optional)</span></label>
